@@ -33,6 +33,9 @@ OCEAN_API_URL=http://localhost:18080/api/v1
 
 ## Проверки
 
+[Установка на сервер Backend и Caddy](docs/deployment.md).
+[Интеграционная проверка 15.11.2026 и известные ограничения](docs/integration-check-2026-11-15.md).
+
 ```sh
 npm run lint
 npm run typecheck
