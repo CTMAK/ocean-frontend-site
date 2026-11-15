@@ -13,3 +13,6 @@ progress.md
 public/config.js
 public/mockServiceWorker.js
 tasks.json
+
+vendor
+public/packages

@@ -7,10 +7,11 @@ export default defineConfig([
   ...nextTypescript,
   globalIgnores([
     ".next/**",
+    "vendor/**",
+    "public/packages/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
-    "convex/_generated/**",
     ".agents/**",
     ".codex/**"
   ])
