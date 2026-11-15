@@ -1,0 +1,1154 @@
+:root {
+  --ocean-canvas: #fff;
+  --ocean-sidebar: #f5f9fc;
+  --ocean-ink: #091933;
+  --ocean-muted: #526579;
+  --ocean-line: #dce7ed;
+  --ocean-blue: #0077b6;
+  --ocean-hover: #eaf3f9;
+  --ocean-active: #dceff9;
+  --ocean-danger: #a92b3a;
+}
+
+.dark {
+  --ocean-canvas: #0c192a;
+  --ocean-sidebar: #112237;
+  --ocean-ink: #edf6ff;
+  --ocean-muted: #afc1d5;
+  --ocean-line: #2c4256;
+  --ocean-blue: #72cdf8;
+  --ocean-hover: #192e44;
+  --ocean-active: #213d55;
+  --ocean-danger: #ffb2ba;
+}
+
+.ocean-app {
+  min-height: 100dvh;
+  background: var(--ocean-canvas);
+  color: var(--ocean-ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+.ocean-app button:focus-visible,
+.ocean-app a:focus-visible,
+.ocean-app input:focus-visible,
+.ocean-app select:focus-visible,
+.ocean-app textarea:focus-visible {
+  outline: 2px solid var(--ocean-blue);
+  outline-offset: 2px;
+}
+.ocean-topbar {
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--ocean-line);
+}
+.ocean-topbar-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ocean-topbar img {
+  width: 38px;
+  height: auto;
+}
+.ocean-account {
+  max-width: 24vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ocean-muted);
+  font-size: 14px;
+}
+
+.ocean-login-body {
+  display: grid;
+  min-height: calc(100dvh - 62px);
+  padding: 28px 18px;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 100%, #00b4d82b, transparent 68%),
+    var(--ocean-sidebar);
+}
+.ocean-login-card {
+  width: min(100%, 400px);
+  padding: clamp(24px, 6vw, 38px);
+  background: var(--ocean-canvas);
+  border: 1px solid var(--ocean-line);
+  border-radius: 16px;
+  box-shadow: 0 12px 36px #09193312;
+}
+.ocean-login-card h1 {
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.ocean-login-card p {
+  margin-top: 8px;
+  color: var(--ocean-muted);
+  font-size: 14px;
+}
+.ocean-login-card form {
+  display: grid;
+  gap: 8px;
+  margin-top: 22px;
+}
+.ocean-login-card label {
+  font-size: 14px;
+  font-weight: 550;
+}
+.ocean-login-card input + label {
+  margin-top: 6px;
+}
+.ocean-login-card form button {
+  margin-top: 10px;
+  justify-content: space-between;
+}
+.ocean-primary {
+  background: #0077b6;
+  color: white;
+}
+.ocean-primary:hover {
+  background: #00679e;
+  color: white;
+}
+.ocean-error {
+  color: var(--ocean-danger) !important;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.ocean-workspace-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: var(--ocean-sidebar);
+  color: var(--ocean-danger);
+  font-size: 14px;
+}
+
+.ocean-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+.ocean-project-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 54px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--ocean-line);
+}
+.ocean-project-bar label {
+  font-size: 13px;
+  color: var(--ocean-muted);
+}
+.ocean-project-bar select {
+  min-width: min(130px, 36vw);
+  max-width: min(48vw, 328px);
+  height: 36px;
+  border: 1px solid var(--ocean-line);
+  background: var(--ocean-canvas);
+  color: var(--ocean-ink);
+  border-radius: 6px;
+  padding: 0 8px;
+  font-size: 14px;
+}
+.ocean-project-bar button,
+.ocean-editor-actions button,
+.ocean-empty button {
+  gap: 6px;
+}
+.ocean-panels {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ocean-panels[data-sidebar="true"] {
+  grid-template-columns: clamp(224px, 24vw, 302px) minmax(0, 1fr);
+}
+.ocean-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--ocean-sidebar);
+  border-right: 1px solid var(--ocean-line);
+}
+.ocean-sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 10px 8px 16px;
+}
+.ocean-sidebar-header h2 {
+  margin-right: auto;
+  font-size: 14px;
+  font-weight: 650;
+}
+.ocean-sidebar-header button {
+  width: 32px;
+  height: 32px;
+}
+.ocean-tree {
+  overflow: auto;
+  flex: 1;
+  padding: 0 8px 16px;
+}
+.ocean-tree-branch {
+  padding-left: 10px;
+}
+.ocean-tree-status {
+  color: var(--ocean-muted);
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.ocean-tree-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-bottom: 2px;
+  padding: 0 2px;
+  border-radius: 6px;
+}
+.ocean-tree-row:hover,
+.ocean-tree-row:focus-within {
+  background: var(--ocean-hover);
+}
+.ocean-tree-row[data-active="true"] {
+  background: var(--ocean-active);
+  color: var(--ocean-blue);
+}
+.ocean-tree-row > button:first-child {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 3px 4px;
+  text-align: left;
+  font-size: 13px;
+}
+.ocean-tree-row button svg {
+  flex: none;
+}
+.ocean-tree-indent {
+  flex: 0 0 14px;
+}
+.ocean-truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ocean-tree-menu {
+  display: grid;
+  flex: 0 0 28px;
+  min-height: 28px;
+  place-items: center;
+  border-radius: 4px;
+  opacity: 0.65;
+}
+.ocean-tree-menu:hover,
+.ocean-tree-menu:focus-visible {
+  opacity: 1;
+  background: var(--ocean-canvas);
+}
+
+.ocean-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  background: var(--ocean-canvas);
+}
+.ocean-editor-full {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+}
+.ocean-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 60px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--ocean-line);
+}
+.ocean-file-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ocean-file-label svg {
+  flex: none;
+  color: var(--ocean-blue);
+}
+.ocean-file-label h1 {
+  font-size: 16px;
+  font-weight: 650;
+}
+.ocean-file-label p {
+  color: var(--ocean-muted);
+  font-size: 12px;
+}
+.ocean-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ocean-editor-actions span {
+  color: var(--ocean-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ocean-text-editor {
+  flex: 1;
+  min-height: 160px;
+  resize: none;
+  padding: clamp(18px, 4vw, 48px);
+  background: var(--ocean-canvas);
+  color: var(--ocean-ink);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 14px;
+  line-height: 1.65;
+  tab-size: 4;
+}
+.ocean-text-editor:focus-visible {
+  outline-offset: -3px !important;
+}
+.ocean-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 30px 16px;
+  text-align: center;
+}
+.ocean-empty > svg {
+  color: var(--ocean-blue);
+}
+.ocean-empty h1,
+.ocean-empty h2 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 21px;
+  font-weight: 650;
+}
+.ocean-empty p {
+  color: var(--ocean-muted);
+  font-size: 14px;
+}
+.ocean-empty button {
+  margin-top: 8px;
+}
+
+@media (max-width: 700px) {
+  .ocean-topbar,
+  .ocean-project-bar {
+    padding-inline: 10px;
+  }
+  .ocean-topbar-group {
+    gap: 4px;
+  }
+  .ocean-panels[data-sidebar="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ocean-panels[data-sidebar="true"] .ocean-editor {
+    display: none;
+  }
+  .ocean-editor-header {
+    padding-inline: 8px;
+  }
+  .ocean-editor-actions > span,
+  .ocean-file-label > svg {
+    display: none;
+  }
+}
+
+/* Shared Ocean workspace surfaces */
+.ocean-workspace {
+  background: var(--ocean-sidebar);
+}
+.ocean-workspace .ocean-topbar {
+  background: var(--ocean-canvas);
+  min-height: 68px;
+  padding-inline: 24px;
+}
+.ocean-account {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 35vw;
+}
+.ocean-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  color: #086574;
+  background: #d4f1ec;
+  font-weight: 700;
+}
+.ocean-project-bar {
+  border-bottom: 0;
+  padding: 14px 24px;
+  min-height: 66px;
+}
+.ocean-project-bar label {
+  color: var(--ocean-blue);
+  font-weight: 650;
+}
+.ocean-project-bar select {
+  min-width: 200px;
+  height: 38px;
+  border-radius: 9px;
+}
+.ocean-panels {
+  gap: 14px;
+  padding: 0 18px 18px;
+}
+.ocean-sidebar {
+  border: 1px solid var(--ocean-line);
+  border-radius: 13px;
+  background: var(--ocean-canvas);
+  overflow: hidden;
+}
+.ocean-sidebar-header {
+  min-height: 59px;
+  border-bottom: 1px solid var(--ocean-line);
+  margin-bottom: 8px;
+  background: var(--ocean-sidebar);
+}
+.ocean-tree-row {
+  margin-bottom: 4px;
+}
+.ocean-tree-row > button:first-child {
+  min-height: 39px;
+}
+.ocean-tree-row[data-active="true"] {
+  box-shadow: inset 3px 0 var(--ocean-blue);
+}
+.ocean-editor {
+  border: 1px solid var(--ocean-line);
+  border-radius: 13px;
+  box-shadow: 0 4px 18px #09193305;
+}
+.ocean-editor-header {
+  background: var(--ocean-sidebar);
+  min-height: 64px;
+}
+.ocean-editor-full {
+  border-radius: 0;
+}
+.ocean-primary {
+  border-radius: 8px;
+  background: linear-gradient(120deg, #0077b6, #078b9c);
+}
+.ocean-primary:hover {
+  background: #006e9f;
+}
+.ocean-text-editor {
+  padding: 36px 42px;
+}
+.ocean-overline {
+  color: var(--ocean-blue);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.ocean-project-welcome {
+  position: relative;
+  background: radial-gradient(ellipse at 50% 25%, #00b4d80a, transparent 65%);
+  gap: 13px;
+}
+.ocean-welcome-icon {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 78px;
+  margin-bottom: 10px;
+  border-radius: 22px;
+  color: var(--ocean-blue);
+  background: var(--ocean-active);
+  box-shadow: 0 8px 0 -3px var(--ocean-sidebar);
+  transform: rotate(-5deg);
+}
+.ocean-project-welcome h1 {
+  font-family: Montserrat, sans-serif;
+  font-size: 32px;
+  letter-spacing: -0.04em;
+}
+.ocean-welcome-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 520px);
+  gap: 14px;
+  margin-top: 16px;
+}
+.ocean-welcome-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  border: 1px solid var(--ocean-line);
+  border-radius: 12px;
+  padding: 20px;
+  background: var(--ocean-canvas);
+  gap: 10px;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+.ocean-welcome-actions button:hover {
+  transform: translateY(-3px);
+  border-color: var(--ocean-blue);
+}
+.ocean-welcome-actions svg {
+  color: var(--ocean-blue);
+}
+.ocean-welcome-actions strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.ocean-welcome-actions span {
+  color: var(--ocean-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ocean-login-body {
+  grid-template-columns: 1.05fr 1fr;
+  gap: clamp(30px, 6vw, 90px);
+  padding: clamp(24px, 5vw, 68px) max(24px, calc((100vw - 1140px) / 2));
+  background: var(--ocean-sidebar);
+  align-items: center;
+}
+.ocean-login-intro {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  min-height: 570px;
+  padding: clamp(28px, 4vw, 50px);
+  border-radius: 22px;
+  color: #f1f8ff;
+  background: linear-gradient(145deg, #091933 25%, #0b5059);
+}
+.ocean-login-intro::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 460px;
+  height: 460px;
+  border: 1px solid #7ed3d23b;
+  border-radius: 50%;
+  bottom: -310px;
+  right: -100px;
+  box-shadow:
+    0 0 0 40px #7ed3d20c,
+    0 0 0 80px #7ed3d20c;
+}
+.ocean-login-intro .ocean-overline {
+  color: #93e1dd;
+}
+.ocean-login-intro h2 {
+  font-family: Montserrat, sans-serif;
+  font-size: clamp(30px, 3.6vw, 48px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  margin-top: 24px;
+}
+.ocean-login-intro h2 em {
+  color: #8aecd8;
+  font-style: normal;
+}
+.ocean-login-intro > p {
+  color: #c5dce6;
+  font-size: 15px;
+  line-height: 1.8;
+  margin-top: 20px;
+  max-width: 340px;
+}
+.ocean-login-illustration {
+  margin-top: 36px;
+  width: min(100%, 330px);
+}
+.ocean-folder-tile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 19px;
+  border: 1px solid #9bd5dc40;
+  background: #ffffff0b;
+  border-radius: 13px;
+  color: #a0eedf;
+}
+.ocean-folder-tile > span {
+  color: #f1faff;
+  font-weight: 600;
+  font-size: 15px;
+}
+.ocean-folder-tile small {
+  display: block;
+  font-weight: 400;
+  color: #b9d4de;
+  font-size: 11px;
+  margin-top: 4px;
+}
+.ocean-note-tile {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 17px;
+  border-radius: 9px 9px 0 0;
+  background: #edf8fd;
+  color: #154959;
+  margin: 14px 0 0 25px;
+  font-size: 12px;
+}
+.ocean-note-tile svg:last-child {
+  margin-left: auto;
+}
+.ocean-note-lines {
+  background: #edf8fd;
+  margin-left: 25px;
+  padding: 0 17px 18px;
+  border-radius: 0 0 9px 9px;
+  display: grid;
+  gap: 6px;
+}
+.ocean-note-lines i {
+  width: 90%;
+  height: 4px;
+  background: #c5dfe7;
+  border-radius: 2px;
+}
+.ocean-note-lines i:nth-child(2) {
+  width: 65%;
+}
+.ocean-note-lines i:last-child {
+  width: 78%;
+}
+.ocean-login-card {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 28px 0;
+  width: min(100%, 370px);
+}
+.ocean-login-card h1 {
+  font-family: Montserrat, sans-serif;
+  font-size: 34px;
+  font-weight: 700;
+}
+.ocean-login-card form {
+  margin-top: 32px;
+  gap: 11px;
+}
+.ocean-login-card input {
+  height: 48px;
+  border-radius: 9px;
+  border-color: var(--ocean-line);
+  background: var(--ocean-canvas);
+  padding-inline: 14px;
+}
+.ocean-login-card form button {
+  height: 48px;
+  margin-top: 15px;
+}
+.ocean-login-card .ocean-login-help {
+  margin-top: 24px;
+  font-size: 12px;
+  border-top: 1px solid var(--ocean-line);
+  padding-top: 18px;
+}
+
+@media (max-width: 850px) {
+  .ocean-login-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 24px;
+  }
+  .ocean-login-intro {
+    min-height: 0;
+    padding: 26px;
+  }
+  .ocean-login-intro h2 {
+    font-size: 30px;
+    margin-top: 14px;
+  }
+  .ocean-login-intro h2 br {
+    display: none;
+  }
+  .ocean-login-intro > p {
+    max-width: 100%;
+    margin-top: 12px;
+  }
+  .ocean-login-illustration {
+    display: none;
+  }
+  .ocean-login-card {
+    padding: 18px 0;
+  }
+}
+@media (max-width: 700px) {
+  .ocean-workspace .ocean-topbar {
+    padding-inline: 10px;
+    min-height: 60px;
+  }
+  .ocean-project-bar {
+    padding: 10px;
+    gap: 7px;
+  }
+  .ocean-project-bar select {
+    min-width: 0;
+    flex: 1;
+  }
+  .ocean-panels {
+    gap: 0;
+    padding: 0 8px 8px;
+  }
+  .ocean-text-editor {
+    padding: 24px 18px;
+  }
+  .ocean-welcome-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ocean-project-welcome h1 {
+    font-size: 27px;
+  }
+  .ocean-project-welcome {
+    justify-content: flex-start;
+    padding-top: 35px;
+  }
+  .ocean-account {
+    max-width: 38vw;
+  }
+  .ocean-avatar {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ocean-welcome-actions button {
+    transition: none;
+  }
+  .ocean-welcome-actions button:hover {
+    transform: none;
+  }
+}
+.ocean-panels[data-chat="true"] {
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 31vw, 460px);
+}
+.ocean-panels[data-sidebar="true"][data-chat="true"] {
+  grid-template-columns: clamp(207px, 20vw, 270px) minmax(0, 1fr) clamp(
+      320px,
+      31vw,
+      460px
+    );
+}
+.ocean-agent-sidebar {
+  border-top: 1px solid var(--ocean-line);
+  padding: 12px;
+  font-size: 12px;
+}
+.ocean-agent-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.ocean-agent-heading h2,
+.ocean-agent-sidebar h3 {
+  font-size: 13px;
+  font-weight: 650;
+}
+.ocean-agent-heading span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ocean-muted);
+}
+.ocean-agent-buttons {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.ocean-agent-buttons > div {
+  display: flex;
+  background: var(--ocean-sidebar);
+  border-radius: 6px;
+}
+.ocean-agent-buttons button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+}
+.ocean-agent-buttons button:first-child {
+  flex: 1;
+}
+.ocean-agent-buttons button:hover,
+.ocean-session-list button:hover,
+.ocean-session-list button[data-active="true"] {
+  background: var(--ocean-active);
+}
+.ocean-agent-buttons button:disabled,
+.ocean-session-list button:disabled {
+  opacity: 0.55;
+}
+.ocean-session-list {
+  display: grid;
+  gap: 4px;
+  max-height: 145px;
+  overflow: auto;
+  padding-top: 4px;
+}
+.ocean-session-list button {
+  display: grid;
+  gap: 2px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  text-align: left;
+}
+.ocean-session-list strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ocean-session-list span,
+.ocean-session-list p {
+  color: var(--ocean-muted);
+}
+.ocean-chat-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--ocean-line);
+  border-radius: 13px;
+  background: var(--ocean-canvas);
+}
+.ocean-chat-panel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 47px;
+  padding: 3px 12px;
+  background: var(--ocean-sidebar);
+  border-bottom: 1px solid var(--ocean-line);
+}
+.ocean-chat-meta {
+  display: grid;
+  gap: 3px;
+  padding: 9px 12px 3px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.ocean-chat-meta small,
+.ocean-chat-hint {
+  color: var(--ocean-muted);
+}
+.ocean-chat-tools {
+  display: flex;
+  flex-wrap: wrap;
+  padding-inline: 5px;
+}
+.ocean-chat-tools button,
+.ocean-compose-actions button {
+  gap: 5px;
+}
+.ocean-chat-feed {
+  flex: 1;
+  min-height: 85px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.ocean-chat-message,
+.ocean-chat-tool,
+.ocean-question,
+.ocean-agent-auth {
+  border: 1px solid var(--ocean-line);
+  border-radius: 9px;
+  padding: 9px 11px;
+  overflow-wrap: anywhere;
+}
+.ocean-chat-message.user {
+  background: var(--ocean-active);
+}
+.ocean-chat-text,
+.ocean-chat-tool pre {
+  white-space: pre-wrap;
+}
+.ocean-chat-text {
+  margin-top: 4px;
+}
+.ocean-chat-tool summary {
+  cursor: pointer;
+}
+.ocean-chat-error {
+  padding: 4px 10px;
+}
+.ocean-agent-auth {
+  margin: 5px 10px;
+  font-size: 13px;
+}
+.ocean-agent-auth a,
+.ocean-attachment {
+  color: var(--ocean-blue);
+}
+.ocean-agent-auth code {
+  display: block;
+  padding: 4px;
+}
+.ocean-question fieldset {
+  margin-block: 6px;
+  padding: 5px;
+}
+.ocean-question label {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-block: 4px;
+}
+.ocean-question small {
+  display: block;
+  color: var(--ocean-muted);
+}
+.ocean-question input:not([type="radio"], [type="checkbox"]),
+.ocean-agent-auth input {
+  width: 100%;
+  padding: 5px;
+  background: var(--ocean-sidebar);
+  border: 1px solid var(--ocean-line);
+}
+.ocean-attachment {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  margin-top: 4px;
+}
+.ocean-compose {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--ocean-line);
+}
+.ocean-compose textarea,
+.ocean-compose select,
+.ocean-config-editor {
+  border: 1px solid var(--ocean-line);
+  border-radius: 7px;
+  background: var(--ocean-sidebar);
+  color: var(--ocean-ink);
+  padding: 6px 8px;
+}
+.ocean-compose textarea {
+  width: 100%;
+  min-height: 62px;
+  max-height: 160px;
+  font-size: 14px;
+}
+.ocean-model-label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.ocean-compose-actions,
+.ocean-draft-file {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ocean-draft-file {
+  font-size: 12px;
+}
+.ocean-draft-file span {
+  overflow-wrap: anywhere;
+}
+.ocean-config-editor {
+  width: 100%;
+  min-height: 220px;
+  margin-bottom: 10px;
+  font:
+    13px/1.5 var(--font-geist-mono),
+    monospace;
+}
+.ocean-office {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 420px;
+}
+.ocean-editor-full .ocean-office {
+  min-height: 0;
+}
+.ocean-office-viewport {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.ocean-office-host {
+  position: absolute;
+  inset: 0;
+}
+.ocean-office-host iframe,
+.ocean-office-host > div {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.ocean-office-host > div {
+  position: absolute;
+  inset: 0;
+}
+.ocean-office-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--ocean-line);
+  background: var(--ocean-sidebar);
+}
+.ocean-office-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ocean-office-title h1 {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.15;
+}
+.ocean-office-title small {
+  display: block;
+  color: var(--ocean-muted);
+  font-size: 11px;
+}
+.ocean-office-actions button {
+  flex: none;
+  gap: 5px;
+}
+.ocean-office-icon {
+  width: 34px;
+  height: 34px;
+}
+.ocean-office-saving {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #0001;
+}
+@media (max-width: 480px) {
+  .ocean-office-actions .ocean-primary span {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .ocean-panels[data-chat="true"],
+  .ocean-panels[data-sidebar="true"][data-chat="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ocean-panels[data-chat="true"] .ocean-chat-panel {
+    grid-column: 1;
+    grid-row: 1;
+    z-index: 2;
+  }
+  .ocean-panels[data-chat="true"] > .ocean-editor,
+  .ocean-panels[data-chat="true"] > .ocean-sidebar {
+    display: none;
+  }
+}
+
+.ocean-project-role {
+  color: var(--ocean-muted);
+  font-size: 12px;
+}
+.ocean-sharing-dialog {
+  width: min(calc(100vw - 24px), 640px);
+  max-width: 640px;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+.ocean-sharing-dialog section {
+  border-top: 1px solid var(--ocean-line);
+  padding-top: 12px;
+}
+.ocean-sharing-dialog section h3 {
+  font-size: 14px;
+  font-weight: 650;
+}
+.ocean-sharing-dialog section p,
+.ocean-sharing-row small {
+  color: var(--ocean-muted);
+  font-size: 12px;
+}
+.ocean-sharing-form,
+.ocean-share-link,
+.ocean-sharing-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ocean-sharing-form {
+  align-items: flex-end;
+}
+.ocean-sharing-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+.ocean-sharing-dialog select {
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid var(--ocean-line);
+  border-radius: 7px;
+  background: var(--ocean-canvas);
+}
+.ocean-share-link input,
+.ocean-sharing-row > span {
+  flex: 1 1 170px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ocean-sharing-row {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.ocean-sharing-row small {
+  display: block;
+}
+@media (max-width: 700px) {
+  .ocean-project-bar {
+    flex-wrap: wrap;
+  }
+}

@@ -1,12 +1,30 @@
+import Link from "next/link"
+import { Logo } from "./_components/logo"
 import { Navbar } from "./_components/navbar"
+import "./landing.css"
 
-const MarcketingLayout = ({ children }: { children: React.ReactNode }) => {
+export default function MarketingLayout({
+  children
+}: {
+  children: React.ReactNode
+}) {
   return (
-    <div className="h-full dark:bg-[#1F1F1F]">
+    <div className="landing-page">
+      <a href="#landing-main" className="landing-skip">
+        Перейти к содержимому
+      </a>
       <Navbar />
-      <main className="h-full pt-40">{children}</main>
+      <main id="landing-main">{children}</main>
+      <footer className="landing-container landing-footer">
+        <Link className="landing-logo" href="/" aria-label="Ocean, главная">
+          <Logo />
+        </Link>
+        <nav aria-label="Ссылки в подвале">
+          <a href="#features">Возможности</a>
+          <a href="#faq">Вопросы</a>
+          <Link href="/documents">В рабочую область</Link>
+        </nav>
+      </footer>
     </div>
   )
 }
-
-export default MarcketingLayout

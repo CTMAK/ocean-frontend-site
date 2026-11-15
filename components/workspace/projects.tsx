@@ -1,0 +1,296 @@
+"use client"
+
+import { useCallback, useEffect, useState } from "react"
+import Link from "next/link"
+import {
+  FolderPlus,
+  LogOut,
+  MessageSquare,
+  PanelLeft,
+  Plus,
+  Share2
+} from "lucide-react"
+import { ModeToggle } from "@/components/mode-toggle"
+import { Button } from "@/components/ui/button"
+import { Logo } from "@/app/(marketing)/_components/logo"
+import { ApiError, errorMessage, type OceanApi } from "@/lib/ocean/api"
+import { type OceanUser } from "@/lib/ocean/auth"
+import { createProject, listProjects, type Project } from "@/lib/ocean/projects"
+import { ActionDialog, type Action } from "./action-dialog"
+import { ProjectFiles } from "./project-files"
+import { ShareProject } from "./share-project"
+import { acceptInvite, roleNames } from "@/lib/ocean/sharing"
+
+export function Projects({
+  account,
+  onLogout
+}: {
+  account: { api: OceanApi; user: OceanUser }
+  onLogout: () => Promise<void>
+}) {
+  const { api, user } = account
+  const [projects, setProjects] = useState<Project[] | null>(null)
+  const [selected, setSelected] = useState("")
+  const [error, setError] = useState("")
+  const [action, setAction] = useState<Action>()
+  const [sidebar, setSidebar] = useState(true)
+  const [chat, setChat] = useState(false)
+  const [blocked, setBlocked] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const [invitation, setInvitation] = useState<{ token: string; key: string }>()
+  const project = projects?.find(item => item.id === selected) ?? projects?.[0]
+
+  const reload = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const result = await listProjects(api, signal)
+        setProjects(result.sort((a, b) => a.name.localeCompare(b.name)))
+        setError("")
+      } catch (error) {
+        if (!signal?.aborted) setError(errorMessage(error))
+      }
+    },
+    [api]
+  )
+
+  useEffect(() => {
+    const controller = new AbortController()
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void reload(controller.signal)
+    })
+    return () => controller.abort()
+  }, [reload])
+
+  useEffect(() => {
+    function readInvite() {
+      const token = new URLSearchParams(location.hash.slice(1)).get("invite")
+      if (token) {
+        const key = crypto.randomUUID()
+        setInvitation(current =>
+          current?.token === token ? current : { token, key }
+        )
+      }
+    }
+    queueMicrotask(readInvite)
+    window.addEventListener("hashchange", readInvite)
+    return () => window.removeEventListener("hashchange", readInvite)
+  }, [])
+
+  function closeInvite() {
+    const url = new URL(location.href)
+    url.hash = ""
+    history.replaceState(history.state, "", url)
+    setInvitation(undefined)
+  }
+
+  function mayLeave() {
+    return (
+      !blocked &&
+      (!dirty ||
+        window.confirm(
+          "В файле есть несохранённые правки. Продолжить без сохранения?"
+        ))
+    )
+  }
+
+  function newProject() {
+    if (!mayLeave()) return
+    setAction({
+      title: "Новый проект",
+      label: "Создать проект",
+      prompt: "Ocean создаст пустой проект с собственной папкой.",
+      field: "Название проекта",
+      maxLength: 200,
+      run: async name => {
+        const created = await createProject(api, name)
+        setSelected(created.project_id)
+        await reload()
+      }
+    })
+  }
+
+  return (
+    <div className="ocean-app ocean-workspace">
+      <header className="ocean-topbar">
+        <div className="ocean-topbar-group">
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Панель файлов"
+            aria-pressed={sidebar}
+            onClick={() => setSidebar(value => !value)}
+          >
+            <PanelLeft size={20} />
+          </Button>
+          <Link
+            href="/"
+            aria-label="Ocean, главная"
+            onClick={event => {
+              if (!mayLeave()) event.preventDefault()
+            }}
+          >
+            <Logo />
+          </Link>
+        </div>
+        <div className="ocean-topbar-group">
+          <span className="ocean-account" title={user.username}>
+            <span className="ocean-avatar" aria-hidden="true">
+              {user.username.slice(0, 1).toUpperCase()}
+            </span>
+            {user.username}
+          </span>
+          {project?.status === "Ready" && (
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Чат проекта"
+              aria-pressed={chat}
+              onClick={() => setChat(value => !value)}
+            >
+              <MessageSquare size={19} />
+            </Button>
+          )}
+          <ModeToggle />
+          <Button
+            size="icon"
+            variant="ghost"
+            title="Выйти из Ocean"
+            aria-label="Выйти из Ocean"
+            disabled={blocked}
+            onClick={() => {
+              if (mayLeave())
+                void onLogout().catch(error => setError(errorMessage(error)))
+            }}
+          >
+            <LogOut size={19} />
+          </Button>
+        </div>
+      </header>
+      {error && (
+        <div className="ocean-workspace-error" role="alert">
+          <span>{error}</span>{" "}
+          <Button size="sm" variant="ghost" onClick={() => void reload()}>
+            Обновить проекты
+          </Button>
+        </div>
+      )}
+      <div className="ocean-project-bar">
+        <label htmlFor="ocean-project">Проект</label>
+        <select
+          id="ocean-project"
+          value={project?.id ?? ""}
+          disabled={!projects?.length || blocked}
+          onChange={event => {
+            if (mayLeave()) setSelected(event.target.value)
+          }}
+        >
+          {!projects?.length && (
+            <option value="">{projects ? "Нет проектов" : "Загрузка…"}</option>
+          )}
+          {projects?.map(item => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={blocked}
+          onClick={newProject}
+        >
+          <Plus size={16} /> Проект
+        </Button>
+        {project?.role && (
+          <span className="ocean-project-role">{roleNames[project.role]}</span>
+        )}
+        {project?.role === "owner" && (
+          <Button size="sm" variant="outline" onClick={() => setSharing(true)}>
+            <Share2 size={16} aria-hidden="true" /> Поделиться
+          </Button>
+        )}
+      </div>
+      {project?.status === "Ready" && (
+        <ProjectFiles
+          key={project.id}
+          api={api}
+          project={project}
+          readOnly={project.role === "reader"}
+          sidebar={sidebar}
+          setSidebar={setSidebar}
+          chat={chat}
+          setChat={setChat}
+          onDirty={setDirty}
+          onBusy={setBlocked}
+        />
+      )}
+      {project && project.status !== "Ready" && (
+        <div className="ocean-empty">
+          <h1>{project.name}</h1>
+          <p>Проект пока недоступен ({project.status}).</p>
+          <Button variant="outline" onClick={() => void reload()}>
+            Обновить список
+          </Button>
+        </div>
+      )}
+      {projects?.length === 0 && (
+        <div className="ocean-empty">
+          <FolderPlus size={33} />
+          <h1>Создайте первый проект</h1>
+          <p>В проекте хранятся папки и файлы.</p>
+          <Button className="ocean-primary" onClick={newProject}>
+            Создать проект
+          </Button>
+        </div>
+      )}
+      {action && (
+        <ActionDialog action={action} close={() => setAction(undefined)} />
+      )}
+      {sharing && project?.role === "owner" && (
+        <ShareProject
+          key={project.id}
+          api={api}
+          project={project}
+          close={() => setSharing(false)}
+        />
+      )}
+      {invitation && (
+        <ActionDialog
+          key={invitation.key}
+          close={closeInvite}
+          action={{
+            title: "Приглашение в проект",
+            prompt: "После принятия общий проект появится в списке проектов.",
+            label: "Принять приглашение",
+            run: async () => {
+              if (!mayLeave())
+                throw new Error(
+                  "Сохраните правки перед переходом в общий проект."
+                )
+              try {
+                const result = await acceptInvite(
+                  api,
+                  invitation.token,
+                  invitation.key
+                )
+                setSelected(result.project_id)
+                await reload()
+              } catch (error) {
+                if (
+                  error instanceof ApiError &&
+                  error.status === 404 &&
+                  error.problem.code !== "InvitationUnavailable"
+                )
+                  throw new Error(
+                    "На этом сервере совместный доступ пока недоступен."
+                  )
+                throw error
+              }
+            }
+          }}
+        />
+      )}
+    </div>
+  )
+}

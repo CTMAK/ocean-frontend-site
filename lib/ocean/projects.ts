@@ -1,0 +1,131 @@
+import { ApiError, OceanApi } from "./api"
+
+export type ProjectRole = "owner" | "editor" | "reader"
+
+export type Project = {
+  id: string
+  name: string
+  status: string
+  quota_policy: string
+  role?: ProjectRole
+}
+export type Entry = { name: string; path: string; kind: "file" | "directory" }
+export type FileContent = { content: string; revision: string }
+
+const projectPath = (id: string) => "/projects/" + encodeURIComponent(id)
+const filesPath = (id: string) => projectPath(id) + "/files"
+const queryPath = (path: string) => new URLSearchParams({ path }).toString()
+
+export const listProjects = (api: OceanApi, signal?: AbortSignal) =>
+  api.all<Project>("/projects", {}, signal)
+
+export const createProject = (api: OceanApi, name: string) =>
+  api.mutate<{ project_id: string }>("POST", "/projects", {
+    name,
+    quota_policy: "test"
+  })
+
+export async function listDirectory(
+  api: OceanApi,
+  id: string,
+  directory: string,
+  signal?: AbortSignal
+) {
+  const endpoint = filesPath(id)
+  const { entries } = await api.request<{ entries: string[] }>(
+    endpoint + "?" + queryPath(directory),
+    { signal }
+  )
+  const children: Entry[] = []
+  for (let offset = 0; offset < entries.length; offset += 8) {
+    const batch = await Promise.all(
+      entries.slice(offset, offset + 8).map(async name => {
+        const path = directory ? directory + "/" + name : name
+        try {
+          const stat = await api.request<{ type: Entry["kind"] }>(
+            endpoint + "/stat?" + queryPath(path) + "&include_revision=false",
+            { signal }
+          )
+          return { name, path, kind: stat.type }
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 404) return null
+          throw error
+        }
+      })
+    )
+    for (const entry of batch) if (entry) children.push(entry)
+  }
+  return children.sort(
+    (a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)
+  )
+}
+
+export const readFile = (
+  api: OceanApi,
+  id: string,
+  path: string,
+  signal?: AbortSignal
+) =>
+  api.request<FileContent>(filesPath(id) + "/content?" + queryPath(path), {
+    signal
+  })
+
+export const writeFile = (
+  api: OceanApi,
+  id: string,
+  path: string,
+  content: string,
+  revision: string | null
+) =>
+  api.mutate<{ revision: string }>(
+    "PUT",
+    filesPath(id) + "/content?" + queryPath(path),
+    {
+      content,
+      expected_revision: revision
+    }
+  )
+
+export const createDirectory = (api: OceanApi, id: string, path: string) =>
+  api.mutate("POST", projectPath(id) + "/directories", { path })
+
+export const renameEntry = (
+  api: OceanApi,
+  id: string,
+  path: string,
+  target: string
+) =>
+  api.mutate("POST", filesPath(id) + "/rename", {
+    path,
+    target,
+    expected_target_revision: null
+  })
+
+export const deleteEntry = (
+  api: OceanApi,
+  id: string,
+  path: string,
+  revision: string | null
+) => {
+  const query = new URLSearchParams({ path })
+  if (revision) query.set("expected_revision", revision)
+  return api.mutate("DELETE", filesPath(id) + "?" + query)
+}
+
+export function fileBytes(content: string) {
+  return Uint8Array.from(atob(content), char => char.charCodeAt(0))
+}
+
+export function base64Text(value: string) {
+  return base64Bytes(new TextEncoder().encode(value))
+}
+
+export function base64Bytes(bytes: Uint8Array) {
+  if (bytes.length > 16 * 1024 * 1024)
+    throw new Error("Максимальный размер файла — 16 МБ")
+  const chunks: string[] = []
+  for (let offset = 0; offset < bytes.length; offset += 8192) {
+    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 8192)))
+  }
+  return btoa(chunks.join(""))
+}

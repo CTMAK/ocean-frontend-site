@@ -1,0 +1,303 @@
+"use client"
+
+import { useCallback, useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
+import { MessageSquare, Settings, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { errorMessage, type OceanApi } from "@/lib/ocean/api"
+import {
+  agents,
+  getSession,
+  launchSession,
+  lifecycle,
+  listSessions,
+  type Agent,
+  type Session
+} from "@/lib/ocean/sessions"
+import { AgentSettings } from "./agent-settings"
+import { Conversation } from "./conversation"
+
+function AgentChoices({
+  busy,
+  onStart
+}: {
+  busy: boolean
+  onStart: (agent: Agent) => Promise<void>
+}) {
+  return (Object.keys(agents) as Agent[]).map(agent => (
+    <Button
+      key={agent}
+      variant="outline"
+      disabled={busy}
+      onClick={() => void onStart(agent)}
+    >
+      {agents[agent]}
+    </Button>
+  ))
+}
+
+export function AgentPanel({
+  api,
+  project,
+  directory,
+  readOnly,
+  sidebar,
+  visible,
+  onVisible,
+  onFiles
+}: {
+  api: OceanApi
+  project: string
+  directory: string
+  readOnly: boolean
+  sidebar: HTMLDivElement | null
+  visible: boolean
+  onVisible: (value: boolean) => void
+  onFiles: () => void
+}) {
+  const [sessions, setSessions] = useState<Session[]>([])
+  const [session, setSession] = useState<Session>()
+  const [settings, setSettings] = useState<Agent>()
+  const [error, setError] = useState("")
+  const [busy, setBusy] = useState(false)
+  const request = useRef(0)
+  const invalidate = useCallback(() => {
+    request.current++
+  }, [])
+  const scope = useRef(directory)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      invalidate()
+    }
+  }, [invalidate])
+
+  const refresh = useCallback(async () => {
+    const version = ++request.current
+    try {
+      const items = await listSessions(api, project, directory)
+      if (version === request.current && mounted.current) {
+        setSessions(
+          items.sort((a, b) => b.created_at.localeCompare(a.created_at))
+        )
+      }
+    } catch (error) {
+      if (version === request.current && mounted.current)
+        setError(errorMessage(error))
+    }
+  }, [api, project, directory])
+
+  useEffect(() => {
+    scope.current = directory
+    queueMicrotask(() => {
+      if (mounted.current) void refresh()
+    })
+    const timer = setInterval(() => {
+      if (!document.hidden) void refresh()
+    }, 5000)
+    return () => {
+      clearInterval(timer)
+      invalidate()
+    }
+  }, [directory, refresh, invalidate])
+
+  async function open(item: Session) {
+    if (busy) return
+    const selectedScope = directory
+    setBusy(true)
+    setError("")
+    try {
+      let current = await getSession(api, item.id)
+      if (
+        !readOnly &&
+        current.status === "Stopped" &&
+        current.harness_version === "chat-v1"
+      )
+        current = await lifecycle(api, current, "resume")
+      if (mounted.current && scope.current === selectedScope) {
+        setSession(current)
+        onVisible(true)
+      }
+      await refresh()
+    } catch (error) {
+      if (mounted.current) setError(errorMessage(error))
+    } finally {
+      if (mounted.current) setBusy(false)
+    }
+  }
+
+  const start = useCallback(
+    async (agent: Agent) => {
+      if (busy) return
+      const selectedScope = directory
+      setBusy(true)
+      setError("")
+      try {
+        const current = await listSessions(api, project, directory)
+        const running = current.find(
+          item =>
+            item.status === "Running" &&
+            item.agent_type === agent &&
+            item.harness_version === "chat-v1"
+        )
+        const next =
+          running || (await launchSession(api, project, directory, agent))
+        if (mounted.current && scope.current === selectedScope) {
+          setSession(next)
+          onVisible(true)
+        }
+        await refresh()
+      } catch (error) {
+        if (mounted.current) setError(errorMessage(error))
+      } finally {
+        if (mounted.current) setBusy(false)
+      }
+    },
+    [api, busy, directory, onVisible, project, refresh]
+  )
+
+  const active = session?.scope === directory ? session : undefined
+  const running = sessions.some(
+    item => item.status === "Running" && item.scope === directory
+  )
+  const refreshFiles = useRef(onFiles)
+  useEffect(() => {
+    refreshFiles.current = onFiles
+  }, [onFiles])
+  useEffect(() => {
+    if (!running) return
+    const timer = setInterval(() => {
+      if (!document.hidden) refreshFiles.current()
+    }, 4500)
+    return () => clearInterval(timer)
+  }, [running])
+  return (
+    <>
+      {sidebar &&
+        createPortal(
+          <section className="ocean-agent-sidebar">
+            <div className="ocean-agent-heading">
+              <h2>Агенты</h2>
+              <span title={directory || "/"}>
+                {directory || "Корень проекта"}
+              </span>
+            </div>
+            {!readOnly && (
+              <div className="ocean-agent-buttons">
+                {(Object.keys(agents) as Agent[]).map(agent => (
+                  <div key={agent}>
+                    <button disabled={busy} onClick={() => void start(agent)}>
+                      <MessageSquare size={14} />
+                      {agents[agent]}
+                    </button>
+                    <button
+                      aria-label={"Настройки " + agents[agent]}
+                      onClick={() => setSettings(agent)}
+                    >
+                      <Settings size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <h3>Сессии этой папки</h3>
+            <div className="ocean-session-list">
+              {sessions
+                .filter(item => item.harness_version === "chat-v1")
+                .map(item => (
+                  <button
+                    key={item.id}
+                    disabled={
+                      busy ||
+                      ![
+                        "Running",
+                        "Stopped",
+                        "Exited",
+                        "RecoveryRequired"
+                      ].includes(item.status)
+                    }
+                    data-active={active?.id === item.id}
+                    onClick={() => void open(item)}
+                  >
+                    <strong>{item.title}</strong>
+                    <span>
+                      {agents[item.agent_type]} ·{" "}
+                      {(
+                        {
+                          Running: "Работает",
+                          Stopped: "Завершена",
+                          Exited: "Агент завершился",
+                          RecoveryRequired: "Требует проверки"
+                        } as Record<string, string>
+                      )[item.status] || item.status}
+                    </span>
+                  </button>
+                ))}
+              {!sessions.some(item => item.harness_version === "chat-v1") && (
+                <p>Здесь ещё нет чатов</p>
+              )}
+            </div>
+            {busy && <p role="status">Подготавливаем сессию…</p>}
+            {error && (
+              <p role="alert" className="ocean-error">
+                {error}
+              </p>
+            )}
+          </section>,
+          sidebar
+        )}
+      {visible && (
+        <aside className="ocean-chat-panel" aria-label="Чат агента">
+          <header>
+            <strong>
+              {active ? agents[active.agent_type] : "Чат проекта"}
+            </strong>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Закрыть чат"
+              onClick={() => onVisible(false)}
+            >
+              <X size={17} />
+            </Button>
+          </header>
+          {active ? (
+            <Conversation
+              key={active.id + ":" + active.epoch}
+              api={api}
+              session={active}
+              readOnly={readOnly}
+              onFiles={onFiles}
+              onSession={value => {
+                setSession(value)
+                void refresh()
+              }}
+              onSettings={() => setSettings(active.agent_type)}
+            />
+          ) : (
+            <div className="ocean-empty">
+              <MessageSquare size={30} />
+              <h2>{readOnly ? "Выберите сессию" : "Выберите агента"}</h2>
+              <p>
+                {readOnly
+                  ? "Откройте сессию из истории папки."
+                  : "Запустите чат в выбранной папке или откройте сессию из истории."}
+              </p>
+              {!readOnly && <AgentChoices busy={busy} onStart={start} />}
+            </div>
+          )}
+        </aside>
+      )}
+      {!readOnly && settings && (
+        <AgentSettings
+          key={settings}
+          api={api}
+          agent={settings}
+          close={() => setSettings(undefined)}
+        />
+      )}
+    </>
+  )
+}
