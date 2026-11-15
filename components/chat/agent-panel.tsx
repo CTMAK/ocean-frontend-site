@@ -41,6 +41,7 @@ export function AgentPanel({
   project,
   directory,
   readOnly,
+  chatAllowed,
   sidebar,
   visible,
   onVisible,
@@ -50,6 +51,7 @@ export function AgentPanel({
   project: string
   directory: string
   readOnly: boolean
+  chatAllowed: boolean
   sidebar: HTMLDivElement | null
   visible: boolean
   onVisible: (value: boolean) => void
@@ -60,6 +62,7 @@ export function AgentPanel({
   const [settings, setSettings] = useState<Agent>()
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const canLaunch = chatAllowed && !readOnly
   const request = useRef(0)
   const invalidate = useCallback(() => {
     request.current++
@@ -184,7 +187,7 @@ export function AgentPanel({
                 {directory || "Корень проекта"}
               </span>
             </div>
-            {!readOnly && (
+            {canLaunch && (
               <div className="ocean-agent-buttons">
                 {(Object.keys(agents) as Agent[]).map(agent => (
                   <div key={agent}>
@@ -203,6 +206,11 @@ export function AgentPanel({
               </div>
             )}
             <h3>Сессии этой папки</h3>
+            {!chatAllowed && (
+              <p className="ocean-session-note">
+                Чат доступен владельцу проекта.
+              </p>
+            )}
             <div className="ocean-session-list">
               {sessions
                 .filter(item => item.harness_version === "chat-v1")
@@ -211,6 +219,7 @@ export function AgentPanel({
                     key={item.id}
                     disabled={
                       busy ||
+                      !chatAllowed ||
                       ![
                         "Running",
                         "Stopped",
@@ -248,7 +257,7 @@ export function AgentPanel({
           </section>,
           sidebar
         )}
-      {visible && (
+      {chatAllowed && visible && (
         <aside className="ocean-chat-panel" aria-label="Чат агента">
           <header>
             <strong>
@@ -285,7 +294,7 @@ export function AgentPanel({
                   ? "Откройте сессию из истории папки."
                   : "Запустите чат в выбранной папке или откройте сессию из истории."}
               </p>
-              {!readOnly && <AgentChoices busy={busy} onStart={start} />}
+              {canLaunch && <AgentChoices busy={busy} onStart={start} />}
             </div>
           )}
         </aside>

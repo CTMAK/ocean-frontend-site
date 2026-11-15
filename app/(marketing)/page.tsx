@@ -1,6 +1,5 @@
 import Link from "next/link"
 import {
-  ArrowDown,
   ArrowRight,
   ChevronDown,
   FolderOpen,
@@ -41,27 +40,43 @@ export default function MarketingPage() {
         aria-labelledby="landing-title"
         id="overview"
       >
-        <div className="landing-container landing-hero-grid">
+        <div className="landing-container landing-hero-content">
           <div className="landing-copy">
             <h1 id="landing-title">
-              Идеям нужно своё <em>место</em>
+              Твоё цифровое пространство
+              <br className="landing-hero-break" /> для идей, проектов и
+              продуктивности.
+              <br className="landing-hero-break" /> Добро пожаловать в{" "}
+              <em>Ocean!</em>
             </h1>
             <p>
-              Ocean — рабочее пространство для проектов, файлов и заметок.
-              Собирай материалы по папкам и редактируй их прямо в браузере.
+              Веди записи, собирай материалы проектов и работай с документами и
+              ИИ-агентами в одном месте.
             </p>
             <div className="landing-actions">
               <Link className="landing-button" href="/documents">
                 Открыть Ocean <ArrowRight size={18} aria-hidden="true" />
               </Link>
-              <a className="landing-text-link" href="#features">
-                Посмотреть возможности{" "}
-                <ArrowDown size={15} aria-hidden="true" />
-              </a>
             </div>
           </div>
-          <WorkspacePreview />
         </div>
+        <svg
+          className="landing-wave"
+          viewBox="0 160 1440 160"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="ocean-wave">
+              <stop stopColor="#0059FF" />
+              <stop offset="1" stopColor="#00D5F2" />
+            </linearGradient>
+          </defs>
+          <path
+            fill="url(#ocean-wave)"
+            d="M0,235C150,220,200,162,360,180C490,188,600,236,720,235C890,230,960,172,1100,180C1300,188,1320,235,1440,235L1440,320L0,320Z"
+          />
+        </svg>
       </section>
 
       <section

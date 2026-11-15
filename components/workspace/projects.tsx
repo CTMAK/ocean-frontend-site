@@ -6,13 +6,20 @@ import {
   FolderPlus,
   LogOut,
   MessageSquare,
-  PanelLeft,
   Plus,
-  Share2
+  Share2,
+  ChevronDown,
+  ChevronLeft,
+  Home
 } from "lucide-react"
 import { ModeToggle } from "@/components/mode-toggle"
 import { Button } from "@/components/ui/button"
-import { Logo } from "@/app/(marketing)/_components/logo"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from "@/components/ui/dropdown-menu"
 import { ApiError, errorMessage, type OceanApi } from "@/lib/ocean/api"
 import { type OceanUser } from "@/lib/ocean/auth"
 import { createProject, listProjects, type Project } from "@/lib/ocean/projects"
@@ -110,71 +117,57 @@ export function Projects({
     })
   }
 
-  return (
-    <div className="ocean-app ocean-workspace">
-      <header className="ocean-topbar">
-        <div className="ocean-topbar-group">
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label="Панель файлов"
-            aria-pressed={sidebar}
-            onClick={() => setSidebar(value => !value)}
-          >
-            <PanelLeft size={20} />
-          </Button>
-          <Link
-            href="/"
-            aria-label="Ocean, главная"
-            onClick={event => {
-              if (!mayLeave()) event.preventDefault()
-            }}
-          >
-            <Logo />
-          </Link>
-        </div>
-        <div className="ocean-topbar-group">
-          <span className="ocean-account" title={user.username}>
-            <span className="ocean-avatar" aria-hidden="true">
-              {user.username.slice(0, 1).toUpperCase()}
-            </span>
-            {user.username}
-          </span>
-          {project?.status === "Ready" && (
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label="Чат проекта"
-              aria-pressed={chat}
-              onClick={() => setChat(value => !value)}
+  const chatAllowed = !project?.role || project.role === "owner"
+  const navigation = (
+    <div className="ocean-navigation">
+      <div className="ocean-navigation-account">
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="ocean-account-menu"
+              aria-label="Меню аккаунта"
             >
-              <MessageSquare size={19} />
-            </Button>
-          )}
-          <ModeToggle />
-          <Button
-            size="icon"
-            variant="ghost"
-            title="Выйти из Ocean"
-            aria-label="Выйти из Ocean"
-            disabled={blocked}
-            onClick={() => {
-              if (mayLeave())
-                void onLogout().catch(error => setError(errorMessage(error)))
-            }}
+              <span className="ocean-avatar" aria-hidden="true">
+                {user.username.slice(0, 1).toUpperCase()}
+              </span>
+              <span className="ocean-truncate">{user.username} · Ocean</span>
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem asChild>
+              <Link
+                href="/"
+                onClick={event => {
+                  if (!mayLeave()) event.preventDefault()
+                }}
+              >
+                <Home size={16} /> Главная Ocean
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={blocked}
+              onSelect={() => {
+                if (mayLeave())
+                  void onLogout().catch(error => setError(errorMessage(error)))
+              }}
+            >
+              <LogOut size={16} /> Выйти из Ocean
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {project?.status === "Ready" && (
+          <button
+            className="ocean-rail-toggle"
+            type="button"
+            aria-label="Свернуть панель файлов"
+            onClick={() => setSidebar(false)}
           >
-            <LogOut size={19} />
-          </Button>
-        </div>
-      </header>
-      {error && (
-        <div className="ocean-workspace-error" role="alert">
-          <span>{error}</span>{" "}
-          <Button size="sm" variant="ghost" onClick={() => void reload()}>
-            Обновить проекты
-          </Button>
-        </div>
-      )}
+            <ChevronLeft size={19} />
+          </button>
+        )}
+      </div>
       <div className="ocean-project-bar">
         <label htmlFor="ocean-project">Проект</label>
         <select
@@ -194,29 +187,67 @@ export function Projects({
             </option>
           ))}
         </select>
-        <Button
-          size="sm"
-          variant="outline"
+        <button
+          className="ocean-rail-toggle"
+          type="button"
           disabled={blocked}
+          title="Новый проект"
+          aria-label="Новый проект"
           onClick={newProject}
         >
-          <Plus size={16} /> Проект
-        </Button>
-        {project?.role && (
-          <span className="ocean-project-role">{roleNames[project.role]}</span>
-        )}
-        {project?.role === "owner" && (
-          <Button size="sm" variant="outline" onClick={() => setSharing(true)}>
-            <Share2 size={16} aria-hidden="true" /> Поделиться
-          </Button>
-        )}
+          <Plus size={17} />
+        </button>
       </div>
+      <ModeToggle sidebar />
+    </div>
+  )
+
+  const headerActions = (
+    <>
+      {project?.role && project.role !== "owner" && (
+        <span className="ocean-project-role">{roleNames[project.role]}</span>
+      )}
+      {project?.role === "owner" && (
+        <Button size="sm" variant="ghost" onClick={() => setSharing(true)}>
+          <Share2 size={15} /> Поделиться
+        </Button>
+      )}
+      {chatAllowed && (
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label="Чат проекта"
+          aria-pressed={chat}
+          onClick={() => setChat(value => !value)}
+        >
+          <MessageSquare size={18} />
+        </Button>
+      )}
+    </>
+  )
+
+  return (
+    <div className="ocean-app ocean-workspace ocean-classic">
+      {error && (
+        <div className="ocean-workspace-error" role="alert">
+          <span>{error}</span>
+          <Button size="sm" variant="ghost" onClick={() => void reload()}>
+            Обновить проекты
+          </Button>
+        </div>
+      )}
+      {project?.status !== "Ready" && (
+        <div className="ocean-fallback-navigation">{navigation}</div>
+      )}
       {project?.status === "Ready" && (
         <ProjectFiles
           key={project.id}
           api={api}
           project={project}
           readOnly={project.role === "reader"}
+          navigation={navigation}
+          headerActions={headerActions}
+          chatAllowed={chatAllowed}
           sidebar={sidebar}
           setSidebar={setSidebar}
           chat={chat}
@@ -249,7 +280,7 @@ export function Projects({
       )}
       {sharing && project?.role === "owner" && (
         <ShareProject
-          key={project.id}
+          key={"sharing:" + project.id}
           api={api}
           project={project}
           close={() => setSharing(false)}
