@@ -197,10 +197,9 @@ function Login({
         await register(username, password)
         setRegistered(true)
         setRegistering(false)
-      } else {
-        const { token, account } = await signIn(username, password)
-        onLogin(token, account)
       }
+      const { token, account } = await signIn(username, password)
+      onLogin(token, account)
     } catch (error) {
       setError(errorMessage(error))
     } finally {
@@ -216,7 +215,7 @@ function Login({
           ? "Укажите логин и пароль для входа в Ocean."
           : "Используйте логин и пароль своего аккаунта."}
       </p>
-      {registered && (
+      {registered && !busy && (
         <p role="status">Аккаунт создан. Теперь войдите со своим паролем.</p>
       )}
       <form onSubmit={submit}>
