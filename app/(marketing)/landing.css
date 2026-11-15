@@ -102,6 +102,7 @@
 }
 
 .landing-hero {
+  --landing-wave-height: clamp(150px, 24svh, 240px);
   position: relative;
   min-height: calc(100svh - 104px);
   display: grid;
@@ -117,7 +118,7 @@
 
 .landing-hero-content {
   width: min(1540px, calc(100% - 64px));
-  padding: clamp(44px, 9.5vh, 116px) 0 clamp(140px, 22vh, 225px);
+  padding: clamp(44px, 9.5svh, 116px) 0 var(--landing-wave-height);
   z-index: 1;
 }
 
@@ -135,6 +136,9 @@
   font-weight: 550;
   letter-spacing: -0.035em;
   line-height: 1.05;
+}
+.landing-hero-welcome {
+  display: block;
 }
 .landing-copy h1 em {
   font-style: normal;
@@ -161,9 +165,10 @@
 .landing-wave {
   position: absolute;
   width: 100%;
-  height: clamp(104px, 23vh, 230px);
+  height: var(--landing-wave-height);
   left: 0;
   bottom: 0;
+  mask-image: linear-gradient(#000 30%, #000d 47%, #0005 70%, transparent 100%);
   pointer-events: none;
 }
 
@@ -543,10 +548,6 @@
 }
 
 @media (max-width: 900px) {
-  .landing-actions {
-    align-items: flex-start;
-    flex-direction: column;
-  }
   .landing-window-tree button {
     font-size: 10px;
   }
@@ -572,17 +573,39 @@
     display: none;
   }
   .landing-hero {
-    min-height: calc(100svh - 65px);
+    --landing-wave-height: clamp(88px, 20vw, 126px);
+    min-height: min(560px, calc(100svh - 65px));
+    align-items: center;
   }
   .landing-hero-content {
-    width: calc(100% - 30px);
-    padding-top: 64px;
+    width: min(560px, calc(100% - 32px));
+    padding-top: clamp(26px, 6svh, 56px);
   }
   .landing-hero-break {
     display: none;
   }
   .landing-copy h1 {
-    max-width: 13ch;
+    max-width: 24ch;
+    margin-inline: auto;
+    font-size: clamp(27px, 6.5vw, 42px);
+    line-height: 1.12;
+  }
+  .landing-hero-welcome {
+    margin-top: 0.38em;
+    font-size: 0.82em;
+  }
+  .landing-copy > p {
+    max-width: 37ch;
+    margin-top: 18px;
+    font-size: clamp(15px, 3.7vw, 18px);
+    text-wrap: pretty;
+  }
+  .landing-actions {
+    margin-top: 20px;
+  }
+  .landing-wave {
+    left: -24%;
+    width: 148%;
   }
   .landing-window-body {
     min-height: 216px;

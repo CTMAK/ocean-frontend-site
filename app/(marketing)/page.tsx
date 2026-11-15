@@ -45,9 +45,10 @@ export default function MarketingPage() {
             <h1 id="landing-title">
               Твоё цифровое пространство
               <br className="landing-hero-break" /> для идей, проектов и
-              продуктивности.
-              <br className="landing-hero-break" /> Добро пожаловать в{" "}
-              <em>Ocean!</em>
+              продуктивности.{" "}
+              <span className="landing-hero-welcome">
+                Добро пожаловать в <em>Ocean!</em>
+              </span>
             </h1>
             <p>
               Веди записи, собирай материалы проектов и работай с документами и
@@ -62,19 +63,30 @@ export default function MarketingPage() {
         </div>
         <svg
           className="landing-wave"
-          viewBox="0 160 1440 160"
+          viewBox="0 0 1440 220"
           preserveAspectRatio="none"
           aria-hidden="true"
         >
           <defs>
-            <linearGradient id="ocean-wave">
+            <linearGradient id="ocean-wave" x2="100%" y2="0%">
               <stop stopColor="#0059FF" />
-              <stop offset="1" stopColor="#00D5F2" />
+              <stop offset="55%" stopColor="#008DF2" />
+              <stop offset="100%" stopColor="#00D5F2" />
             </linearGradient>
           </defs>
           <path
             fill="url(#ocean-wave)"
-            d="M0,235C150,220,200,162,360,180C490,188,600,236,720,235C890,230,960,172,1100,180C1300,188,1320,235,1440,235L1440,320L0,320Z"
+            opacity=".22"
+            d="M0 99C149 105 224 18 385 24S636 100 789 90 1058 10 1202 38 1350 100 1440 91V220H0Z"
+          />
+          <path
+            fill="url(#ocean-wave)"
+            opacity=".36"
+            d="M0 79C160 47 258 47 379 72S612 131 778 88 1008 39 1145 60 1340 117 1440 89V220H0Z"
+          />
+          <path
+            fill="url(#ocean-wave)"
+            d="M0 105C150 95 210 45 359 52S604 119 742 110 948 49 1097 53 1329 108 1440 108V220H0Z"
           />
         </svg>
       </section>
