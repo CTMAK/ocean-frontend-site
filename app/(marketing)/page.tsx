@@ -1,6 +1,5 @@
 import Link from "next/link"
 import {
-  ArrowDown,
   ArrowRight,
   ChevronDown,
   FolderOpen,
@@ -41,27 +40,55 @@ export default function MarketingPage() {
         aria-labelledby="landing-title"
         id="overview"
       >
-        <div className="landing-container landing-hero-grid">
+        <div className="landing-container landing-hero-content">
           <div className="landing-copy">
             <h1 id="landing-title">
-              Идеям нужно своё <em>место</em>
+              Твоё цифровое пространство
+              <br className="landing-hero-break" /> для идей, проектов и
+              продуктивности.{" "}
+              <span className="landing-hero-welcome">
+                Добро пожаловать в <em>Ocean!</em>
+              </span>
             </h1>
             <p>
-              Ocean — рабочее пространство для проектов, файлов и заметок.
-              Собирай материалы по папкам и редактируй их прямо в браузере.
+              Веди записи, собирай материалы проектов и работай с документами и
+              ИИ-агентами в одном месте.
             </p>
             <div className="landing-actions">
               <Link className="landing-button" href="/documents">
                 Открыть Ocean <ArrowRight size={18} aria-hidden="true" />
               </Link>
-              <a className="landing-text-link" href="#features">
-                Посмотреть возможности{" "}
-                <ArrowDown size={15} aria-hidden="true" />
-              </a>
             </div>
           </div>
-          <WorkspacePreview />
         </div>
+        <svg
+          className="landing-wave"
+          viewBox="0 0 1440 220"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="ocean-wave" x2="100%" y2="0%">
+              <stop stopColor="#0059FF" />
+              <stop offset="55%" stopColor="#008DF2" />
+              <stop offset="100%" stopColor="#00D5F2" />
+            </linearGradient>
+          </defs>
+          <path
+            fill="url(#ocean-wave)"
+            opacity=".22"
+            d="M0 99C149 105 224 18 385 24S636 100 789 90 1058 10 1202 38 1350 100 1440 91V220H0Z"
+          />
+          <path
+            fill="url(#ocean-wave)"
+            opacity=".36"
+            d="M0 79C160 47 258 47 379 72S612 131 778 88 1008 39 1145 60 1340 117 1440 89V220H0Z"
+          />
+          <path
+            fill="url(#ocean-wave)"
+            d="M0 105C150 95 210 45 359 52S604 119 742 110 948 49 1097 53 1329 108 1440 108V220H0Z"
+          />
+        </svg>
       </section>
 
       <section

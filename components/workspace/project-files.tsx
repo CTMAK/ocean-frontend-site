@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import { AgentPanel } from "@/components/chat/agent-panel"
 import { officeType } from "@/lib/ocean/office"
@@ -20,9 +20,11 @@ import {
   FolderPlus,
   Maximize2,
   Minimize2,
+  Menu,
   MoreHorizontal,
   RefreshCw,
   Save,
+  Search,
   Upload
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -47,6 +49,7 @@ import {
   type Project
 } from "@/lib/ocean/projects"
 import { ActionDialog, type Action } from "./action-dialog"
+import { FileSearch } from "./file-search"
 
 type Document = {
   path: string
@@ -92,6 +95,9 @@ export function ProjectFiles({
   api,
   project,
   readOnly,
+  navigation,
+  headerActions,
+  chatAllowed,
   sidebar,
   setSidebar,
   chat,
@@ -102,6 +108,9 @@ export function ProjectFiles({
   api: OceanApi
   project: Project
   readOnly: boolean
+  navigation: ReactNode
+  headerActions: ReactNode
+  chatAllowed: boolean
   sidebar: boolean
   setSidebar: (visible: boolean) => void
   chat: boolean
@@ -120,6 +129,7 @@ export function ProjectFiles({
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const [full, setFull] = useState(false)
+  const [search, setSearch] = useState(false)
   const [officeDirty, setOfficeDirty] = useState(false)
   const [officeVersion, setOfficeVersion] = useState(0)
   const [agentHost, setAgentHost] = useState<HTMLDivElement | null>(null)
@@ -130,6 +140,23 @@ export function ProjectFiles({
   const fileRead = useRef<AbortController>(null)
   const dirty = officeDirty || (file?.text != null && text !== file.text)
   const office = file && officeType(file.path) ? file : undefined
+  const showChat = chatAllowed && chat && !full
+
+  useEffect(() => {
+    function openSearch(event: KeyboardEvent) {
+      if (
+        !full &&
+        !saving &&
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "k"
+      ) {
+        event.preventDefault()
+        setSearch(true)
+      }
+    }
+    window.addEventListener("keydown", openSearch)
+    return () => window.removeEventListener("keydown", openSearch)
+  }, [full, saving])
   const markOfficeDirty = useCallback(
     (value: boolean) => {
       setOfficeDirty(value)
@@ -481,10 +508,31 @@ export function ProjectFiles({
     <div
       className="ocean-panels"
       data-sidebar={sidebar && !full}
-      data-chat={chat && !full}
+      data-chat={showChat}
     >
       {sidebar && !full && (
         <aside className="ocean-sidebar" aria-label="Файлы проекта">
+          {navigation}
+          <div className="ocean-sidebar-shortcuts">
+            <button
+              type="button"
+              className="ocean-sidebar-action"
+              onClick={() => setSearch(true)}
+              disabled={saving}
+            >
+              <Search size={17} aria-hidden="true" /> Поиск <kbd>Ctrl K</kbd>
+            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                className="ocean-sidebar-action"
+                onClick={() => add("file")}
+                disabled={saving}
+              >
+                <FilePlus size={17} aria-hidden="true" /> Новый файл
+              </button>
+            )}
+          </div>
           <div className="ocean-sidebar-header">
             <h2>Файлы</h2>
             {!readOnly && (
@@ -508,17 +556,6 @@ export function ProjectFiles({
                   onClick={() => uploadInput.current?.click()}
                 >
                   <Upload size={16} />
-                </Button>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  title="Новый файл"
-                  aria-label="Новый файл"
-                  disabled={saving}
-                  onClick={() => add("file")}
-                >
-                  <FilePlus size={17} />
                 </Button>
                 <Button
                   type="button"
@@ -569,59 +606,66 @@ export function ProjectFiles({
         </aside>
       )}
       <main className={"ocean-editor" + (full ? " ocean-editor-full" : "")}>
+        {(!office || !full) && (
+          <header className="ocean-editor-header">
+            <div className="ocean-file-label">
+              {!sidebar && !full && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Панель файлов"
+                  onClick={() => setSidebar(true)}
+                >
+                  <Menu size={21} />
+                </Button>
+              )}
+              <span className="ocean-truncate" title={path || project.name}>
+                {path ? filename(path) : project.name}
+                {dirty && " •"}
+              </span>
+            </div>
+            <div className="ocean-editor-actions">
+              {!full && headerActions}
+              {saved && <span role="status">Сохранено</span>}
+              {!readOnly && file?.text != null && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={!dirty || saving}
+                  onClick={() => void save()}
+                >
+                  <Save size={15} />
+                  {saving ? "Сохраняем…" : "Сохранить"}
+                </Button>
+              )}
+              {file && !office && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  title="Скачать файл"
+                  aria-label="Скачать файл"
+                  onClick={() => download(file)}
+                >
+                  <Download size={18} />
+                </Button>
+              )}
+              {path && !office && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label={
+                    full ? "Свернуть редактор" : "Развернуть редактор"
+                  }
+                  onClick={() => setFull(value => !value)}
+                >
+                  {full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                </Button>
+              )}
+            </div>
+          </header>
+        )}
         {path ? (
           <>
-            {!office && (
-              <div className="ocean-editor-header">
-                <div className="ocean-file-label">
-                  <FileText size={20} />
-                  <div className="ocean-truncate">
-                    <h1 className="ocean-truncate" title={path}>
-                      {filename(path)}
-                      {dirty && " •"}
-                    </h1>
-                    {parentOf(path) && (
-                      <p className="ocean-truncate">{parentOf(path)}</p>
-                    )}
-                  </div>
-                </div>
-                <div className="ocean-editor-actions">
-                  {saved && <span role="status">Сохранено</span>}
-                  {!readOnly && file?.text != null && (
-                    <Button
-                      size="sm"
-                      className="ocean-primary"
-                      disabled={!dirty || saving}
-                      onClick={() => void save()}
-                    >
-                      <Save size={15} /> {saving ? "Сохраняем…" : "Сохранить"}
-                    </Button>
-                  )}
-                  {file && (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      title="Скачать файл"
-                      aria-label="Скачать файл"
-                      onClick={() => download(file)}
-                    >
-                      <Download size={18} />
-                    </Button>
-                  )}
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    title={full ? "Свернуть редактор" : "Развернуть редактор"}
-                    aria-label={
-                      full ? "Свернуть редактор" : "Развернуть редактор"
-                    }
-                    onClick={() => setFull(value => !value)}
-                  >
-                    {full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-                  </Button>
-                </div>
-              </div>
-            )}
             {fileError && (
               <div className="ocean-workspace-error" role="alert">
                 {fileError}
@@ -643,27 +687,30 @@ export function ProjectFiles({
               </p>
             )}
             {file && file.text !== null && (
-              <textarea
-                className="ocean-text-editor"
-                aria-label="Содержимое файла"
-                spellCheck={false}
-                value={text}
-                readOnly={readOnly || saving}
-                onChange={event => {
-                  setText(event.target.value)
-                  onDirty(event.target.value !== file.text)
-                  setSaved(false)
-                }}
-                onKeyDown={event => {
-                  if (
-                    (event.ctrlKey || event.metaKey) &&
-                    event.key.toLowerCase() === "s"
-                  ) {
-                    event.preventDefault()
-                    void save()
-                  }
-                }}
-              />
+              <div className="ocean-document">
+                <h1 title={path}>{filename(path)}</h1>
+                <textarea
+                  className="ocean-text-editor"
+                  aria-label="Содержимое файла"
+                  spellCheck={false}
+                  value={text}
+                  readOnly={readOnly || saving}
+                  onChange={event => {
+                    setText(event.target.value)
+                    onDirty(event.target.value !== file.text)
+                    setSaved(false)
+                  }}
+                  onKeyDown={event => {
+                    if (
+                      (event.ctrlKey || event.metaKey) &&
+                      event.key.toLowerCase() === "s"
+                    ) {
+                      event.preventDefault()
+                      void save()
+                    }
+                  }}
+                />
+              </div>
             )}
             {office && (
               <OfficeEditor
@@ -738,11 +785,32 @@ export function ProjectFiles({
         project={id}
         directory={directory}
         readOnly={readOnly}
+        chatAllowed={chatAllowed}
         sidebar={agentHost}
-        visible={chat && !full}
+        visible={showChat}
         onVisible={setChat}
         onFiles={refreshVisible}
       />
+      {search && (
+        <FileSearch
+          api={api}
+          project={id}
+          close={() => setSearch(false)}
+          onOpen={next => {
+            if (next !== path && !mayLeave()) return
+            setSearch(false)
+            if (next === path) return
+            const parts = parentOf(next).split("/").filter(Boolean)
+            const ancestors = parts.map((_, index) =>
+              parts.slice(0, index + 1).join("/")
+            )
+            setExpanded(current => new Set([...current, ...ancestors]))
+            for (const ancestor of ancestors)
+              if (!folders[ancestor]?.entries) void refresh(ancestor)
+            void openFile(next)
+          }}
+        />
+      )}
       {action && (
         <ActionDialog action={action} close={() => setAction(undefined)} />
       )}
