@@ -148,7 +148,7 @@
   font-size: 13px;
   color: var(--ocean-muted);
 }
-.ocean-project-bar select {
+.ocean-project-bar .ocean-choice {
   min-width: min(130px, 36vw);
   max-width: min(48vw, 328px);
   height: 36px;
@@ -412,7 +412,7 @@
   color: var(--ocean-blue);
   font-weight: 650;
 }
-.ocean-project-bar select {
+.ocean-project-bar .ocean-choice {
   min-width: 200px;
   height: 38px;
   border-radius: 9px;
@@ -713,7 +713,7 @@
     padding: 10px;
     gap: 7px;
   }
-  .ocean-project-bar select {
+  .ocean-project-bar .ocean-choice {
     min-width: 0;
     flex: 1;
   }
@@ -952,7 +952,7 @@
   border-top: 1px solid var(--ocean-line);
 }
 .ocean-compose textarea,
-.ocean-compose select,
+.ocean-compose .ocean-choice,
 .ocean-config-editor {
   border: 1px solid var(--ocean-line);
   border-radius: 7px;
@@ -1120,7 +1120,7 @@
   gap: 4px;
   font-size: 12px;
 }
-.ocean-sharing-dialog select {
+.ocean-sharing-dialog .ocean-choice {
   min-height: 34px;
   padding: 4px 8px;
   border: 1px solid var(--ocean-line);
@@ -1293,7 +1293,7 @@
   color: var(--ocean-muted);
   font-size: 11px;
 }
-.ocean-classic .ocean-project-bar select {
+.ocean-classic .ocean-project-bar .ocean-choice {
   flex: 1;
   width: 100%;
   min-width: 0;
@@ -1458,4 +1458,67 @@
 }
 .ocean-classic .ocean-primary:hover {
   background: #0439a6;
+}
+
+/* Compact controls shared by the workspace and portalled menus. */
+.ocean-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 1px solid var(--ocean-line);
+  border-radius: 4px;
+  color: var(--ocean-ink);
+  background: var(--ocean-canvas);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+.ocean-choice > svg {
+  flex: none;
+  color: var(--ocean-muted);
+}
+.ocean-choice:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ocean-choice[data-state="open"] {
+  border-color: var(--ocean-blue);
+}
+.ocean-choice-menu {
+  min-width: var(--radix-dropdown-menu-trigger-width);
+  max-width: min(420px, calc(100vw - 20px));
+  max-height: min(320px, var(--radix-dropdown-menu-content-available-height));
+  overflow-y: auto;
+  border-radius: 4px;
+  font-family: Montserrat, var(--font-geist-sans), sans-serif;
+  box-shadow: 0 6px 20px #0002;
+}
+.ocean-choice-menu [role="menuitemradio"] {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ocean-primary,
+.ocean-classic .ocean-primary,
+.ocean-login-card input,
+.ocean-compose textarea,
+.ocean-config-editor,
+.ocean-agent-auth input {
+  border-radius: 4px;
+}
+.ocean-login-card form button {
+  height: 42px;
+}
+.ocean-welcome-actions button,
+.ocean-chat-message,
+.ocean-chat-tool,
+.ocean-question,
+.ocean-agent-auth {
+  border-radius: 6px;
 }

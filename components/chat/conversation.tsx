@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Paperclip, Send, Settings, Square, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { ChoiceMenu } from "@/components/ui/choice-menu"
 import { errorMessage, type OceanApi } from "@/lib/ocean/api"
 import { base64Bytes } from "@/lib/ocean/projects"
 import { chatItems, type Attachment } from "@/lib/ocean/chat"
@@ -413,28 +414,25 @@ export function Conversation({
         >
           <label className="ocean-model-label">
             Модель
-            <select
-              aria-label="Модель"
+            <ChoiceMenu
+              label="Модель"
               value={model}
               disabled={!canSend}
-              onChange={event => {
-                setModel(event.target.value)
-                sessionStorage.setItem(
-                  "ocean-model/" + session.id,
-                  event.target.value
-                )
+              onChange={value => {
+                setModel(value)
+                sessionStorage.setItem("ocean-model/" + session.id, value)
               }}
-            >
-              <option value="">Текущая модель агента</option>
-              {model && !catalog.some(item => item.id === model) && (
-                <option value={model}>{model}</option>
-              )}
-              {catalog.map(item => (
-                <option key={item.id} value={item.id}>
-                  {item.name || item.id}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: "Текущая модель агента" },
+                ...(model && !catalog.some(item => item.id === model)
+                  ? [{ value: model, label: model }]
+                  : []),
+                ...catalog.map(item => ({
+                  value: item.id,
+                  label: item.name || item.id
+                }))
+              ]}
+            />
           </label>
           <textarea
             aria-label="Сообщение агенту"

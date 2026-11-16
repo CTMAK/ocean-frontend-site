@@ -742,3 +742,8 @@
     padding-block: 48px;
   }
 }
+
+.landing-button,
+.landing-sign-in {
+  border-radius: 4px;
+}

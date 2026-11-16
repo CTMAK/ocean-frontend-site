@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import { ModeToggle } from "@/components/mode-toggle"
 import { Button } from "@/components/ui/button"
+import { ChoiceMenu } from "@/components/ui/choice-menu"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -170,23 +171,19 @@ export function Projects({
       </div>
       <div className="ocean-project-bar">
         <label htmlFor="ocean-project">Проект</label>
-        <select
+        <ChoiceMenu
           id="ocean-project"
+          label="Проект"
           value={project?.id ?? ""}
           disabled={!projects?.length || blocked}
-          onChange={event => {
-            if (mayLeave()) setSelected(event.target.value)
+          onChange={value => {
+            if (mayLeave()) setSelected(value)
           }}
-        >
-          {!projects?.length && (
-            <option value="">{projects ? "Нет проектов" : "Загрузка…"}</option>
-          )}
-          {projects?.map(item => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
+          placeholder={projects ? "Нет проектов" : "Загрузка…"}
+          options={
+            projects?.map(item => ({ value: item.id, label: item.name })) || []
+          }
+        />
         <button
           className="ocean-rail-toggle"
           type="button"

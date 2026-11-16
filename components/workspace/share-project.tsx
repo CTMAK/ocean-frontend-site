@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { ChoiceMenu } from "@/components/ui/choice-menu"
 import {
   Dialog,
   DialogContent,
@@ -24,12 +25,10 @@ const date = new Intl.DateTimeFormat("ru", {
   dateStyle: "medium",
   timeStyle: "short"
 })
-const roleOptions = (
-  <>
-    <option value="reader">Читатель</option>
-    <option value="editor">Редактор</option>
-  </>
-)
+const roleOptions = [
+  { value: "reader", label: "Читатель" },
+  { value: "editor", label: "Редактор" }
+]
 
 export function ShareProject({
   api,
@@ -113,25 +112,27 @@ export function ShareProject({
         >
           <label>
             Роль
-            <select
+            <ChoiceMenu
+              label="Роль приглашения"
               value={role}
-              onChange={event => setRole(event.target.value as MemberRole)}
+              onChange={value => setRole(value as MemberRole)}
               disabled={busy}
-            >
-              {roleOptions}
-            </select>
+              options={roleOptions}
+            />
           </label>
           <label>
             Срок
-            <select
-              value={ttl}
-              onChange={event => setTtl(Number(event.target.value))}
+            <ChoiceMenu
+              label="Срок приглашения"
+              value={String(ttl)}
+              onChange={value => setTtl(Number(value))}
               disabled={busy}
-            >
-              <option value={24}>1 день</option>
-              <option value={72}>3 дня</option>
-              <option value={168}>7 дней</option>
-            </select>
+              options={[
+                { value: "24", label: "1 день" },
+                { value: "72", label: "3 дня" },
+                { value: "168", label: "7 дней" }
+              ]}
+            />
           </label>
           <Button type="submit" disabled={busy || !data}>
             Создать ссылку
@@ -172,21 +173,18 @@ export function ShareProject({
                     {member.username || member.id}
                     <small>С {date.format(new Date(member.joined_at))}</small>
                   </span>
-                  <select
-                    aria-label={
-                      "Роль участника " + (member.username || member.id)
-                    }
+                  <ChoiceMenu
+                    label={"Роль участника " + (member.username || member.id)}
                     value={member.role}
                     disabled={busy}
-                    onChange={event => {
-                      const next = event.target.value as MemberRole
+                    onChange={value => {
+                      const next = value as MemberRole
                       void change("role:" + member.id + ":" + next, key =>
                         updateMember(api, project.id, member.id, next, key)
                       )
                     }}
-                  >
-                    {roleOptions}
-                  </select>
+                    options={roleOptions}
+                  />
                   <Button
                     size="sm"
                     variant="ghost"
