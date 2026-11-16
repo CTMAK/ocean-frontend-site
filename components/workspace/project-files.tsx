@@ -43,6 +43,8 @@ import {
   base64Text,
   base64Bytes,
   createDirectory,
+  canEdit,
+  sharedRoot,
   deleteEntry,
   fileBytes,
   listDirectory,
@@ -54,6 +56,7 @@ import {
 } from "@/lib/ocean/projects"
 import { ActionDialog, type Action } from "./action-dialog"
 import { FileSearch } from "./file-search"
+import { ShareProject } from "./share-project"
 
 type Document = {
   path: string
@@ -123,11 +126,12 @@ export function ProjectFiles({
   onBusy: (busy: boolean) => void
 }) {
   const id = project.id
+  const root = sharedRoot(project)
   const projectSessions = useProjectSessions(api, id, chatAllowed)
   const [sessionRequest, setSessionRequest] = useState<{ session: Session }>()
   const [folders, setFolders] = useState<Record<string, FolderState>>({})
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const [directory, setDirectory] = useState("")
+  const [directory, setDirectory] = useState(root)
   const [path, setPath] = useState("")
   const [file, setFile] = useState<Document>()
   const [text, setText] = useState("")
@@ -140,6 +144,7 @@ export function ProjectFiles({
   const [officeVersion, setOfficeVersion] = useState(0)
   const [agentHost, setAgentHost] = useState<HTMLDivElement | null>(null)
   const [action, setAction] = useState<Action>()
+  const [sharing, setSharing] = useState<Entry>()
   const [uploadError, setUploadError] = useState("")
   const uploadInput = useRef<HTMLInputElement>(null)
   const folderReads = useRef(new Map<string, AbortController>())
@@ -147,6 +152,8 @@ export function ProjectFiles({
   const dirty = officeDirty || (file?.text != null && text !== file.text)
   const office = file && officeType(file.path) ? file : undefined
   const showChat = chatAllowed && chat && !full
+  const directoryReadOnly = readOnly || !canEdit(project, directory, true)
+  const fileReadOnly = readOnly || !canEdit(project, path)
 
   useEffect(() => {
     function openSearch(event: KeyboardEvent) {
@@ -195,21 +202,21 @@ export function ProjectFiles({
   )
 
   const refreshVisible = useCallback(() => {
-    for (const folder of ["", ...expanded]) {
+    for (const folder of [root, ...expanded]) {
       if (!folderReads.current.has(folder)) void refresh(folder)
     }
-  }, [expanded, refresh])
+  }, [expanded, refresh, root])
 
   useEffect(() => {
     const reads = folderReads.current
-    void refresh("")
+    void refresh(root)
     return () => {
       for (const controller of reads.values()) controller.abort()
       fileRead.current?.abort()
       onDirty(false)
       onBusy(false)
     }
-  }, [refresh, onDirty, onBusy])
+  }, [refresh, onDirty, onBusy, root])
 
   useEffect(() => {
     if (!dirty) return
@@ -294,7 +301,7 @@ export function ProjectFiles({
   }
 
   async function save() {
-    if (readOnly) return
+    if (fileReadOnly) return
     if (!file || !dirty || saving) return
     setSaving(true)
     onBusy(true)
@@ -322,7 +329,7 @@ export function ProjectFiles({
   }
 
   function add(kind: Entry["kind"]) {
-    if (readOnly) return
+    if (directoryReadOnly) return
     if (kind === "file" && !mayLeave()) return
     const parent = directory
     const folder = kind === "directory"
@@ -343,7 +350,7 @@ export function ProjectFiles({
   }
 
   async function uploadLocalFile(local: File) {
-    if (readOnly) return
+    if (directoryReadOnly) return
     if (!mayLeave()) return
     setUploadError("")
     setSaving(true)
@@ -365,7 +372,12 @@ export function ProjectFiles({
   }
 
   function editEntry(entry: Entry, remove: boolean) {
-    if (readOnly) return
+    if (
+      readOnly ||
+      !canEdit(project, entry.path) ||
+      !canEdit(project, parentOf(entry.path), true)
+    )
+      return
     const affectsFile = path === entry.path || path.startsWith(entry.path + "/")
     if (affectsFile && !mayLeave()) return
     const parent = parentOf(entry.path)
@@ -483,34 +495,41 @@ export function ProjectFiles({
                     onOpen={openDirectorySession}
                   />
                 )}
-                {!readOnly && (
-                  <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        className="ocean-tree-menu"
-                        disabled={saving}
-                        title={"Действия: " + entry.name}
-                        aria-label={"Действия: " + entry.name}
-                      >
-                        <MoreHorizontal size={16} />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onSelect={() => editEntry(entry, false)}
-                      >
-                        Переименовать
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="text-red-600 dark:text-red-400"
-                        onSelect={() => editEntry(entry, true)}
-                      >
-                        Удалить
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
+                {!readOnly &&
+                  canEdit(project, entry.path) &&
+                  canEdit(project, parentOf(entry.path), true) && (
+                    <DropdownMenu modal={false}>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="ocean-tree-menu"
+                          disabled={saving}
+                          title={"Действия: " + entry.name}
+                          aria-label={"Действия: " + entry.name}
+                        >
+                          <MoreHorizontal size={16} />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        {project.role === "owner" && (
+                          <DropdownMenuItem onSelect={() => setSharing(entry)}>
+                            Поделиться
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem
+                          onSelect={() => editEntry(entry, false)}
+                        >
+                          Переименовать
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-red-600 dark:text-red-400"
+                          onSelect={() => editEntry(entry, true)}
+                        >
+                          Удалить
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
               </div>
               {isFolder && isOpen && (
                 <div className="ocean-tree-branch">
@@ -542,7 +561,7 @@ export function ProjectFiles({
             >
               <Search size={17} aria-hidden="true" /> Поиск <kbd>Ctrl K</kbd>
             </button>
-            {!readOnly && (
+            {!directoryReadOnly && (
               <button
                 type="button"
                 className="ocean-sidebar-action"
@@ -555,7 +574,7 @@ export function ProjectFiles({
           </div>
           <div className="ocean-sidebar-header">
             <h2>Файлы</h2>
-            {!readOnly && (
+            {!directoryReadOnly && (
               <>
                 <input
                   ref={uploadInput}
@@ -597,7 +616,7 @@ export function ProjectFiles({
               title="Обновить файлы"
               aria-label="Обновить файлы"
               onClick={() => {
-                for (const folder of ["", ...expanded]) void refresh(folder)
+                for (const folder of [root, ...expanded]) void refresh(folder)
               }}
             >
               <RefreshCw size={16} />
@@ -609,24 +628,32 @@ export function ProjectFiles({
             </p>
           )}
           <nav className="ocean-tree" aria-label="Дерево файлов">
-            <div className="ocean-tree-row" data-active={!directory}>
+            <div className="ocean-tree-row" data-active={directory === root}>
               <button
                 type="button"
-                title={project.name}
-                onClick={() => selectDirectory("")}
+                title={root || project.name}
+                onClick={() => selectDirectory(root)}
               >
                 <span className="ocean-tree-indent" />
                 <FolderOpen size={16} />{" "}
-                <span className="ocean-truncate">{project.name}</span>
+                <span className="ocean-truncate">
+                  {root ? filename(root) : project.name}
+                </span>
               </button>
               <FolderSessions
-                path=""
+                path={root}
                 sessions={projectSessions.sessions}
                 stale={Boolean(projectSessions.error)}
                 onOpen={openDirectorySession}
               />
             </div>
-            <div className="ocean-tree-branch">{renderFolder("")}</div>
+            <div className="ocean-tree-branch">{renderFolder(root)}</div>
+            {project.role !== "owner" &&
+              project.access?.every(grant => grant.kind !== "project") && (
+                <p className="ocean-tree-status">
+                  Вам доступны только выбранные папки и файлы.
+                </p>
+              )}
           </nav>
           <div ref={setAgentHost} />
         </aside>
@@ -653,7 +680,7 @@ export function ProjectFiles({
             <div className="ocean-editor-actions">
               {!full && headerActions}
               {saved && <span role="status">Сохранено</span>}
-              {!readOnly && file?.text != null && (
+              {!fileReadOnly && file?.text != null && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -720,7 +747,7 @@ export function ProjectFiles({
                   aria-label="Содержимое файла"
                   spellCheck={false}
                   value={text}
-                  readOnly={readOnly || saving}
+                  readOnly={fileReadOnly || saving}
                   onChange={event => {
                     setText(event.target.value)
                     onDirty(event.target.value !== file.text)
@@ -747,7 +774,7 @@ export function ProjectFiles({
                 content={office.content}
                 revision={office.revision}
                 expanded={full}
-                readOnly={readOnly}
+                readOnly={fileReadOnly}
                 onToggleExpanded={() => {
                   if (full && window.matchMedia("(max-width: 700px)").matches)
                     setSidebar(true)
@@ -783,11 +810,11 @@ export function ProjectFiles({
             <span className="ocean-overline">{project.name}</span>
             <h1>Выберите файл</h1>
             <p>
-              {readOnly
+              {directoryReadOnly
                 ? "Откройте файл из дерева проекта."
                 : "Откройте файл из дерева проекта или создайте новый."}
             </p>
-            {!readOnly && (
+            {!directoryReadOnly && (
               <div className="ocean-welcome-actions">
                 <button onClick={() => add("file")}>
                   <FilePlus size={25} />
@@ -804,20 +831,22 @@ export function ProjectFiles({
           </div>
         )}
       </main>
-      <AgentPanel
-        api={api}
-        project={id}
-        directory={directory}
-        readOnly={readOnly}
-        chatAllowed={chatAllowed}
-        sidebar={agentHost}
-        visible={showChat}
-        onVisible={setChat}
-        onFiles={refreshVisible}
-        requestedSession={sessionRequest}
-        availableSessions={projectSessions.sessions}
-        onSessionsChanged={projectSessions.refresh}
-      />
+      {chatAllowed && (
+        <AgentPanel
+          api={api}
+          project={id}
+          directory={directory}
+          readOnly={readOnly}
+          chatAllowed={chatAllowed}
+          sidebar={agentHost}
+          visible={showChat}
+          onVisible={setChat}
+          onFiles={refreshVisible}
+          requestedSession={sessionRequest}
+          availableSessions={projectSessions.sessions}
+          onSessionsChanged={projectSessions.refresh}
+        />
+      )}
       {search && (
         <FileSearch
           api={api}
@@ -840,6 +869,14 @@ export function ProjectFiles({
       )}
       {action && (
         <ActionDialog action={action} close={() => setAction(undefined)} />
+      )}
+      {sharing && project.role === "owner" && (
+        <ShareProject
+          api={api}
+          project={project}
+          resource={{ target_kind: sharing.kind, path: sharing.path }}
+          close={() => setSharing(undefined)}
+        />
       )}
     </div>
   )

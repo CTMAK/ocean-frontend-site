@@ -1,5 +1,5 @@
 import { type OceanApi } from "./api"
-import { type ProjectRole } from "./projects"
+import { type ProjectRole, type ResourceScope } from "./projects"
 
 export type MemberRole = Exclude<ProjectRole, "owner">
 export const roleNames: Record<ProjectRole, string> = {
@@ -8,13 +8,17 @@ export const roleNames: Record<ProjectRole, string> = {
   reader: "Читатель"
 }
 
-type Invite = { id: string; role: MemberRole; expires_at: string }
+type Invite = ResourceScope & {
+  id: string
+  role: MemberRole
+  expires_at: string
+}
 type Member = {
   id: string
   role: MemberRole
   joined_at: string
   username?: string
-}
+} & ResourceScope
 const projectUrl = (id: string) => "/projects/" + encodeURIComponent(id)
 
 export function listSharing(
@@ -34,12 +38,13 @@ export const createInvite = (
   project: string,
   role: MemberRole,
   ttl_hours: number,
-  key: string
+  key: string,
+  scope: ResourceScope = { target_kind: "project", path: "" }
 ) =>
   api.request<Invite & { token: string }>(projectUrl(project) + "/invites", {
     method: "POST",
     key,
-    body: { role, ttl_hours }
+    body: { role, ttl_hours, ...scope }
   })
 
 export const acceptInvite = (api: OceanApi, token: string, key: string) =>

@@ -12,6 +12,7 @@ import {
   DialogTitle
 } from "@/components/ui/dialog"
 import { errorMessage, type OceanApi } from "@/lib/ocean/api"
+import { type ResourceScope } from "@/lib/ocean/projects"
 import {
   createInvite,
   listSharing,
@@ -33,14 +34,21 @@ const roleOptions = [
 export function ShareProject({
   api,
   project,
+  resource,
   close
 }: {
   api: OceanApi
   project: { id: string; name: string }
+  resource?: ResourceScope
   close: () => void
 }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof listSharing>>>()
   const [role, setRole] = useState<MemberRole>("reader")
+  const [target, setTarget] = useState<ResourceScope["target_kind"]>(
+    resource?.target_kind || "project"
+  )
+  const scope: ResourceScope =
+    target === "project" ? { target_kind: "project", path: "" } : resource!
   const [ttl, setTtl] = useState(24)
   const [link, setLink] = useState("")
   const [copied, setCopied] = useState(false)
@@ -89,27 +97,64 @@ export function ShareProject({
     >
       <DialogContent className="ocean-sharing-dialog">
         <DialogHeader>
-          <DialogTitle>Доступ к проекту</DialogTitle>
+          <DialogTitle>
+            {resource ? "Поделиться" : "Доступ к проекту"}
+          </DialogTitle>
           <DialogDescription>
-            {project.name}. Ссылку можно использовать один раз. Читатель
-            просматривает файлы, редактор может их менять и запускать сессии.
+            {resource?.path || project.name}. Ссылку можно использовать один
+            раз. Читатель просматривает файлы, редактор меняет их в пределах
+            выданного доступа. Вход в аккаунт Ocean обязателен.
           </DialogDescription>
         </DialogHeader>
         <form
           onSubmit={event => {
             event.preventDefault()
-            void change("create:" + role + ":" + ttl, async key => {
-              const invite = await createInvite(api, project.id, role, ttl, key)
-              const url = new URL("/documents", location.origin)
-              url.hash = new URLSearchParams({
-                invite: invite.token
-              }).toString()
-              setLink(url.toString())
-              setCopied(false)
-            })
+            void change(
+              JSON.stringify(["create", role, ttl, scope]),
+              async key => {
+                const invite = await createInvite(
+                  api,
+                  project.id,
+                  role,
+                  ttl,
+                  key,
+                  scope
+                )
+                const url = new URL("/documents", location.origin)
+                url.hash = new URLSearchParams({
+                  invite: invite.token
+                }).toString()
+                setLink(url.toString())
+                setCopied(false)
+              }
+            )
           }}
           className="ocean-sharing-form"
         >
+          {resource && (
+            <label>
+              Что открыть
+              <ChoiceMenu
+                label="Область доступа"
+                value={target}
+                disabled={busy}
+                onChange={value => {
+                  setTarget(value as ResourceScope["target_kind"])
+                  setLink("")
+                }}
+                options={[
+                  {
+                    value: resource.target_kind,
+                    label:
+                      resource.target_kind === "directory"
+                        ? "Только эту папку"
+                        : "Только этот файл"
+                  },
+                  { value: "project", label: "Весь проект" }
+                ]}
+              />
+            </label>
+          )}
           <label>
             Роль
             <ChoiceMenu
@@ -166,11 +211,24 @@ export function ShareProject({
           <>
             <section>
               <h3>Участники</h3>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setReload(value => value + 1)}
+              >
+                Обновить доступ
+              </Button>
               {data[0].length === 0 && <p>Участников пока нет</p>}
               {data[0].map(member => (
                 <div className="ocean-sharing-row" key={member.id}>
                   <span>
                     {member.username || member.id}
+                    <small>
+                      {member.target_kind === "project" || !member.target_kind
+                        ? "Весь проект"
+                        : member.path}
+                    </small>
                     <small>С {date.format(new Date(member.joined_at))}</small>
                   </span>
                   <ChoiceMenu
@@ -190,7 +248,11 @@ export function ShareProject({
                     variant="ghost"
                     disabled={busy}
                     onClick={() => {
-                      if (confirm("Закрыть участнику доступ к проекту?"))
+                      if (
+                        confirm(
+                          "Отозвать этот доступ? Другие выданные права сохранятся."
+                        )
+                      )
                         void change("member:" + member.id, key =>
                           updateMember(api, project.id, member.id, null, key)
                         )
@@ -208,6 +270,11 @@ export function ShareProject({
                 <div className="ocean-sharing-row" key={invite.id}>
                   <span>
                     {roleNames[invite.role]}
+                    <small>
+                      {invite.target_kind === "project" || !invite.target_kind
+                        ? "Весь проект"
+                        : invite.path}
+                    </small>
                     <small>До {date.format(new Date(invite.expires_at))}</small>
                   </span>
                   <Button

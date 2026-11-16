@@ -30,6 +30,11 @@ export function errorMessage(error: unknown) {
   }
   if (error instanceof ApiError && error.problem.code === "DirectoryLocked")
     return "Папка занята агентом. Остановите сессию перед изменением файлов."
+  if (
+    error instanceof ApiError &&
+    error.problem.code === "SharedResourceLocked"
+  )
+    return "Сначала отзовите доступ и приглашения к этой папке или файлу, затем повторите переименование или удаление."
   return error instanceof Error ? error.message : "Не удалось выполнить запрос"
 }
 

@@ -1,6 +1,15 @@
 import { ApiError, OceanApi } from "./api"
 
 export type ProjectRole = "owner" | "editor" | "reader"
+export type ResourceScope = {
+  target_kind: "project" | "directory" | "file"
+  path: string
+}
+export type ResourceAccess = {
+  kind: ResourceScope["target_kind"]
+  path: string
+  role: ProjectRole
+}
 
 export type Project = {
   id: string
@@ -8,9 +17,36 @@ export type Project = {
   status: string
   quota_policy: string
   role?: ProjectRole
+  access?: ResourceAccess[]
 }
 export type Entry = { name: string; path: string; kind: "file" | "directory" }
 export type FileContent = { content: string; revision: string }
+
+export function canEdit(project: Project, path: string, directory = false) {
+  if (!project.role || project.role === "owner") return true
+  if (!project.access) return project.role === "editor"
+  return project.access.some(
+    grant =>
+      grant.role === "editor" &&
+      (grant.kind === "project" ||
+        (grant.kind === "directory" &&
+          (path === grant.path || path.startsWith(grant.path + "/"))) ||
+        (!directory && grant.kind === "file" && path === grant.path))
+  )
+}
+
+export function sharedRoot(project: Project) {
+  if (
+    !project.access ||
+    project.access.some(grant => grant.kind === "project") ||
+    project.access.length !== 1
+  )
+    return ""
+  const grant = project.access[0]
+  return grant.kind === "directory"
+    ? grant.path
+    : grant.path.split("/").slice(0, -1).join("/")
+}
 
 const projectPath = (id: string) => "/projects/" + encodeURIComponent(id)
 const filesPath = (id: string) => projectPath(id) + "/files"
