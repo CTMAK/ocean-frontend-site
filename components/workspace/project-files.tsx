@@ -368,7 +368,7 @@ export function ProjectFiles({
     fileRead.current = controller
     setDirectory(parentOf(next))
     setPath(next)
-    if (next !== path) setFull(Boolean(officeType(next)))
+    if (next !== path) setFull(false)
     setFile(undefined)
     setFileError("")
     setExternal(undefined)
@@ -651,7 +651,6 @@ export function ProjectFiles({
                   aria-expanded={isFolder ? isOpen : undefined}
                   onClick={() => {
                     if (isFolder) selectDirectory(entry.path, true)
-                    else if (entry.path === office?.path) setFull(true)
                     else if (entry.path !== path && mayLeave())
                       void openFile(entry.path)
                   }}
