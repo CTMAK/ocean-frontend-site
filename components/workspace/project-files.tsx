@@ -47,6 +47,7 @@ import {
   sharedRoot,
   deleteEntry,
   fileBytes,
+  fileRevision,
   listDirectory,
   readFile,
   renameEntry,
@@ -57,6 +58,8 @@ import {
 import { ActionDialog, type Action } from "./action-dialog"
 import { FileSearch } from "./file-search"
 import { ShareProject } from "./share-project"
+import { FileConflict } from "./file-conflict"
+import { draftKey, loadDraft, storeDraft } from "@/lib/ocean/drafts"
 
 type Document = {
   path: string
@@ -100,6 +103,7 @@ function download(document: Document) {
 
 export function ProjectFiles({
   api,
+  userId,
   project,
   readOnly,
   navigation,
@@ -113,6 +117,7 @@ export function ProjectFiles({
   onBusy
 }: {
   api: OceanApi
+  userId: string
   project: Project
   readOnly: boolean
   navigation: ReactNode
@@ -136,6 +141,9 @@ export function ProjectFiles({
   const [file, setFile] = useState<Document>()
   const [text, setText] = useState("")
   const [fileError, setFileError] = useState("")
+  const [draftNotice, setDraftNotice] = useState("")
+  const [external, setExternal] = useState<Document>()
+  const [comparison, setComparison] = useState<Document>()
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const [full, setFull] = useState(false)
@@ -154,6 +162,84 @@ export function ProjectFiles({
   const showChat = chatAllowed && chat && !full
   const directoryReadOnly = readOnly || !canEdit(project, directory, true)
   const fileReadOnly = readOnly || !canEdit(project, path)
+  const editorState = useRef({ dirty, saving, file, text, fileReadOnly })
+  useEffect(() => {
+    editorState.current = { dirty, saving, file, text, fileReadOnly }
+  }, [dirty, saving, file, text, fileReadOnly])
+
+  useEffect(() => {
+    if (!file || file.text === null || fileReadOnly) return
+    const key = draftKey(userId, id, file.path)
+    const persist = () => {
+      if (
+        !storeDraft(
+          key,
+          text !== file.text ? { revision: file.revision, text } : undefined
+        )
+      )
+        setDraftNotice(
+          "Не удалось сохранить черновик в браузере. Оставьте вкладку открытой до сохранения файла."
+        )
+    }
+    const timer = setTimeout(persist, 250)
+    window.addEventListener("pagehide", persist)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener("pagehide", persist)
+    }
+  }, [file, text, fileReadOnly, userId, id])
+
+  useEffect(() => {
+    if (!file) return
+    const controller = new AbortController()
+    let pending = false
+    async function check() {
+      if (pending || document.hidden || editorState.current.saving) return
+      pending = true
+      try {
+        const stat = await fileRevision(api, id, file!.path, controller.signal)
+        if (
+          controller.signal.aborted ||
+          stat.revision === editorState.current.file?.revision
+        )
+          return
+        const remote = await readFile(api, id, file!.path, controller.signal)
+        if (
+          controller.signal.aborted ||
+          editorState.current.saving ||
+          editorState.current.file?.path !== file!.path
+        )
+          return
+        if (remote.revision === editorState.current.file?.revision) return
+        const original = officeType(file!.path) ? null : decode(remote.content)
+        const next = {
+          ...remote,
+          path: file!.path,
+          text: original?.replaceAll("\r\n", "\n") ?? null,
+          crlf: original?.includes("\r\n") ?? false
+        }
+        if (editorState.current.dirty) setExternal(next)
+        else {
+          setFile(next)
+          setText(next.text ?? "")
+          setOfficeVersion(value => value + 1)
+          setSaved(false)
+          setExternal(undefined)
+        }
+      } catch {
+        /* Keep local edits on network errors; mutations report delivery failures. */
+      } finally {
+        pending = false
+      }
+    }
+    const timer = setInterval(() => {
+      void check()
+    }, 5000)
+    return () => {
+      controller.abort()
+      clearInterval(timer)
+    }
+  }, [api, id, file])
 
   useEffect(() => {
     function openSearch(event: KeyboardEvent) {
@@ -172,6 +258,7 @@ export function ProjectFiles({
   }, [full, saving])
   const markOfficeDirty = useCallback(
     (value: boolean) => {
+      editorState.current.dirty = value
       setOfficeDirty(value)
       onDirty(value)
     },
@@ -234,6 +321,9 @@ export function ProjectFiles({
     setFile(undefined)
     setText("")
     setFileError("")
+    setDraftNotice("")
+    setExternal(undefined)
+    setComparison(undefined)
     setSaved(false)
     setOfficeDirty(false)
     setFull(false)
@@ -278,6 +368,9 @@ export function ProjectFiles({
     if (next !== path) setFull(Boolean(officeType(next)))
     setFile(undefined)
     setFileError("")
+    setExternal(undefined)
+    setComparison(undefined)
+    setDraftNotice("")
     setSaved(false)
     setOfficeDirty(false)
     setOfficeVersion(value => value + 1)
@@ -288,13 +381,34 @@ export function ProjectFiles({
       if (controller.signal.aborted) return
       const original = officeType(next) ? null : decode(data.content)
       const value = original?.replaceAll("\r\n", "\n") ?? null
+      const candidate =
+        value !== null && canEdit(project, next)
+          ? loadDraft(draftKey(userId, id, next))
+          : undefined
+      const draft = candidate?.text !== value ? candidate : undefined
       setFile({
         ...data,
+        revision: draft?.revision ?? data.revision,
         path: next,
         text: value,
         crlf: original?.includes("\r\n") ?? false
       })
-      setText(value ?? "")
+      setText(draft?.text ?? value ?? "")
+      if (draft && draft.text !== value) {
+        onDirty(true)
+        setDraftNotice(
+          draft.revision === data.revision
+            ? "Восстановлен черновик этой вкладки."
+            : "Восстановлен черновик. На сервере есть другая версия — сравните изменения перед сохранением."
+        )
+        if (draft.revision !== data.revision)
+          setExternal({
+            ...data,
+            path: next,
+            text: value,
+            crlf: original?.includes("\r\n") ?? false
+          })
+      }
     } catch (error) {
       if (!controller.signal.aborted) setFileError(errorMessage(error))
     }
@@ -303,6 +417,7 @@ export function ProjectFiles({
   async function save() {
     if (fileReadOnly) return
     if (!file || !dirty || saving) return
+    editorState.current.saving = true
     setSaving(true)
     onBusy(true)
     setFileError("")
@@ -318,6 +433,9 @@ export function ProjectFiles({
         file.revision
       )
       setFile({ ...file, revision, content, text })
+      storeDraft(draftKey(userId, id, file.path))
+      setDraftNotice("")
+      setExternal(undefined)
       onDirty(false)
       setSaved(true)
     } catch (error) {
@@ -719,6 +837,37 @@ export function ProjectFiles({
         )}
         {path ? (
           <>
+            {draftNotice && (
+              <p className="ocean-file-notice" role="status">
+                {draftNotice}
+              </p>
+            )}
+            {external && (
+              <div className="ocean-file-notice" role="status">
+                Файл изменён на сервере. Ваши правки сохранены в редакторе.
+                {external.text !== null && file?.text !== null && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setComparison(external)}
+                  >
+                    Сравнить версии
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    if (mayLeave()) {
+                      storeDraft(draftKey(userId, id, path))
+                      void openFile(path)
+                    }
+                  }}
+                >
+                  Открыть с сервера
+                </Button>
+              </div>
+            )}
             {fileError && (
               <div className="ocean-workspace-error" role="alert">
                 {fileError}
@@ -727,7 +876,10 @@ export function ProjectFiles({
                   variant="outline"
                   disabled={saving}
                   onClick={() => {
-                    if (mayLeave()) void openFile(path)
+                    if (mayLeave()) {
+                      storeDraft(draftKey(userId, id, path))
+                      void openFile(path)
+                    }
                   }}
                 >
                   Открыть с сервера
@@ -749,6 +901,21 @@ export function ProjectFiles({
                   value={text}
                   readOnly={fileReadOnly || saving}
                   onChange={event => {
+                    editorState.current.dirty = event.target.value !== file.text
+                    if (
+                      !storeDraft(
+                        draftKey(userId, id, path),
+                        event.target.value !== file.text
+                          ? {
+                              revision: file.revision,
+                              text: event.target.value
+                            }
+                          : undefined
+                      )
+                    )
+                      setDraftNotice(
+                        "Черновик не сохранён в браузере. Сохраните файл перед закрытием вкладки."
+                      )
                     setText(event.target.value)
                     onDirty(event.target.value !== file.text)
                     setSaved(false)
@@ -869,6 +1036,24 @@ export function ProjectFiles({
       )}
       {action && (
         <ActionDialog action={action} close={() => setAction(undefined)} />
+      )}
+      {comparison?.text != null && (
+        <FileConflict
+          key={comparison.revision}
+          remote={comparison.text}
+          local={text}
+          close={() => setComparison(undefined)}
+          apply={value => {
+            setFile(comparison)
+            setText(value)
+            if (external?.revision === comparison.revision)
+              setExternal(undefined)
+            setComparison(undefined)
+            setFileError("")
+            setDraftNotice("")
+            onDirty(value !== comparison.text)
+          }}
+        />
       )}
       {sharing && project.role === "owner" && (
         <ShareProject

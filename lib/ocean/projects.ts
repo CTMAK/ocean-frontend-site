@@ -106,6 +106,17 @@ export const readFile = (
     signal
   })
 
+export const fileRevision = (
+  api: OceanApi,
+  id: string,
+  path: string,
+  signal?: AbortSignal
+) =>
+  api.request<{ revision: string | null }>(
+    filesPath(id) + "/stat?" + queryPath(path),
+    { signal }
+  )
+
 export const writeFile = (
   api: OceanApi,
   id: string,

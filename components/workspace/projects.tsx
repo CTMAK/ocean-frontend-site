@@ -28,6 +28,7 @@ import { ActionDialog, type Action } from "./action-dialog"
 import { ProjectFiles } from "./project-files"
 import { ShareProject } from "./share-project"
 import { acceptInvite, roleNames } from "@/lib/ocean/sharing"
+import { clearUserDrafts } from "@/lib/ocean/drafts"
 
 export function Projects({
   account,
@@ -151,7 +152,9 @@ export function Projects({
               disabled={blocked}
               onSelect={() => {
                 if (mayLeave())
-                  void onLogout().catch(error => setError(errorMessage(error)))
+                  void onLogout()
+                    .then(() => clearUserDrafts(user.id))
+                    .catch(error => setError(errorMessage(error)))
               }}
             >
               <LogOut size={16} /> Выйти из Ocean
@@ -240,6 +243,7 @@ export function Projects({
         <ProjectFiles
           key={project.id}
           api={api}
+          userId={user.id}
           project={project}
           readOnly={project.role === "reader"}
           navigation={navigation}
