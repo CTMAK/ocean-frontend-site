@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Paperclip, Send, Settings, Square, UserRound } from "lucide-react"
+import { Paperclip, Send, Square } from "lucide-react"
+import { createPortal } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { ChoiceMenu } from "@/components/ui/choice-menu"
 import { errorMessage, type OceanApi } from "@/lib/ocean/api"
@@ -33,14 +34,14 @@ export function Conversation({
   readOnly,
   onFiles,
   onSession,
-  onSettings
+  headerActions
 }: {
   api: OceanApi
   session: Session
   readOnly: boolean
   onFiles: () => void
   onSession: (session: Session) => void
-  onSettings: () => void
+  headerActions: HTMLElement | null
 }) {
   const {
     events,
@@ -57,8 +58,6 @@ export function Conversation({
   const [error, setError] = useState("")
   const [sending, setSending] = useState(false)
   const [stopping, setStopping] = useState(false)
-  const [authOpen, setAuthOpen] = useState(false)
-  const [code, setCode] = useState("")
   const [controlBusy, setControlBusy] = useState(false)
   const [acceptedTurn, setAcceptedTurn] = useState<string>()
   const pending = useRef<{ fingerprint: string; id: string }>(null)
@@ -66,7 +65,13 @@ export function Conversation({
   const feed = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
   const input = useRef<HTMLInputElement>(null)
-  const items = useMemo(() => chatItems(events), [events])
+  const items = useMemo(
+    () =>
+      chatItems(events).filter(
+        item => !(item.kind === "error" && item.data.code === "AgentExited")
+      ),
+    [events]
+  )
   const latestModels = events.findLast(event => event.kind === "models")?.data
   const currentModel =
     events.findLast(event => event.kind === "model")?.data.model ||
@@ -116,20 +121,6 @@ export function Conversation({
     })
     controls.current.delete(fingerprint)
     return result
-  }
-
-  async function account(action: string) {
-    setControlBusy(true)
-    setError("")
-    try {
-      await control(action, action === "auth_code" ? { code: code.trim() } : {})
-      if (action === "auth_code") setCode("")
-      if (action === "auth_cancel") setAuthOpen(false)
-    } catch (error) {
-      setError(errorMessage(error))
-    } finally {
-      setControlBusy(false)
-    }
   }
 
   function addFiles(files: FileList | File[]) {
@@ -219,118 +210,71 @@ export function Conversation({
     }
   }
 
-  const authLink = auth?.url?.startsWith("https://") ? auth.url : undefined
+  const statusLabel =
+    state.status === "Stopped"
+      ? "Остановлена"
+      : state.status === "Stopping"
+        ? "Завершается…"
+        : state.status === "Exited"
+          ? "Агент завершился"
+          : state.status === "RecoveryRequired"
+            ? "Требует проверки"
+            : state.status !== "Running"
+              ? "Запускается…"
+              : working
+                ? "Работает"
+                : auth?.pending
+                  ? "Ожидает входа"
+                  : live
+                    ? "Готов"
+                    : connection
+  const canStop = ["Running", "Exited", "RecoveryRequired"].includes(
+    state.status
+  )
   return (
     <>
-      <div className="ocean-chat-meta">
-        <span>{session.scope || "Корень проекта"}</span>
-        <small>
-          {state.status !== "Running"
-            ? "История сессии"
-            : working
-              ? "Агент работает…"
-              : live
-                ? "Готов к сообщению"
-                : connection}
-        </small>
-        {currentModel && <small>Модель ответа · {currentModel}</small>}
-      </div>
-      {!readOnly && (
-        <div className="ocean-chat-tools">
-          <Button size="sm" variant="ghost" onClick={onSettings}>
-            <Settings size={14} /> Конфиг
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={state.status !== "Running" || working}
-            onClick={() => setAuthOpen(value => !value)}
-          >
-            <UserRound size={14} /> Аккаунт агента
-          </Button>
-          {["Running", "Exited", "RecoveryRequired"].includes(state.status) && (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={stopping}
-              onClick={async () => {
-                if (!confirm("Завершить сессию агента? История сохранится."))
-                  return
-                setStopping(true)
-                setError("")
-                try {
-                  const next = await lifecycle(api, session, "stop")
-                  onSession(next)
-                  onFilesRef.current()
-                } catch (error) {
-                  setError(errorMessage(error))
-                } finally {
-                  setStopping(false)
-                }
-              }}
+      {headerActions &&
+        createPortal(
+          <>
+            <span
+              className="ocean-session-status"
+              role="status"
+              title={[session.scope || "Корень проекта", currentModel]
+                .filter(Boolean)
+                .join(" · ")}
             >
-              {stopping ? "Завершаем…" : "Завершить сессию"}
-            </Button>
-          )}
-        </div>
-      )}
-      {!readOnly && authOpen && (
-        <section className="ocean-agent-auth">
-          <p>
-            Вход в {session.agent_type === "claude" ? "Claude" : "ChatGPT"} для{" "}
-            {agents[session.agent_type]}
-          </p>
-          {auth?.logged_in && <p role="status">Аккаунт подключён</p>}
-          {auth?.instructions && <p>{auth.instructions}</p>}
-          {authLink && (
-            <a href={authLink} target="_blank" rel="noopener noreferrer">
-              Открыть страницу входа ↗
-            </a>
-          )}
-          {auth?.user_code && <code>{auth.user_code}</code>}
-          {auth?.error && (
-            <p role="alert" className="ocean-error">
-              {auth.error}
-            </p>
-          )}
-          {auth?.requires_code && (
-            <form
-              onSubmit={event => {
-                event.preventDefault()
-                void account("auth_code")
-              }}
-            >
-              <label>
-                Код входа
-                <input
-                  value={code}
-                  type="password"
-                  maxLength={2048}
-                  onChange={event => setCode(event.target.value)}
-                />
-              </label>
-              <Button size="sm" disabled={controlBusy || !code.trim()}>
-                Подтвердить код
+              {statusLabel}
+            </span>
+            {!readOnly && (canStop || state.status === "Stopping") && (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label="Завершить сессию"
+                disabled={stopping || !canStop}
+                onClick={async () => {
+                  if (!confirm("Завершить сессию агента? История сохранится."))
+                    return
+                  setStopping(true)
+                  setError("")
+                  try {
+                    const next = await lifecycle(api, session, "stop")
+                    onSession(next)
+                    onFilesRef.current()
+                  } catch (error) {
+                    setError(errorMessage(error))
+                  } finally {
+                    setStopping(false)
+                  }
+                }}
+              >
+                {stopping || state.status === "Stopping"
+                  ? "Завершаем…"
+                  : "Завершить"}
               </Button>
-            </form>
-          )}
-          <Button
-            size="sm"
-            disabled={controlBusy || !state.agent_connected || working}
-            onClick={() => void account("auth_start")}
-          >
-            Начать вход
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={controlBusy}
-            onClick={() => void account("auth_cancel")}
-          >
-            Отмена входа
-          </Button>
-        </section>
-      )}
+            )}
+          </>,
+          headerActions
+        )}
       <div
         className="ocean-chat-feed"
         ref={feed}
@@ -343,7 +287,9 @@ export function Conversation({
       >
         {!items.length && (
           <p className="ocean-chat-hint">
-            Опишите задачу. Агент работает с файлами выбранной папки.
+            {state.status === "Running"
+              ? "Опишите задачу. Агент работает с файлами выбранной папки."
+              : "В этой сессии пока нет сообщений."}
           </p>
         )}
         {items.map(item =>
@@ -369,14 +315,12 @@ export function Conversation({
               key={item.key}
               className={"ocean-chat-message " + item.kind}
             >
-              <strong>
-                {item.kind === "user"
-                  ? "Вы"
-                  : item.kind === "assistant"
-                    ? agents[session.agent_type]
-                    : "Событие"}
-                {item.model && <small> · {item.model}</small>}
-              </strong>
+              {["user", "assistant"].includes(item.kind) && (
+                <strong>
+                  {item.kind === "user" ? "Вы" : agents[session.agent_type]}
+                  {item.model && <small> · {item.model}</small>}
+                </strong>
+              )}
               <div className="ocean-chat-text">
                 {item.text || item.data.code}
               </div>
@@ -423,7 +367,7 @@ export function Conversation({
                 sessionStorage.setItem("ocean-model/" + session.id, value)
               }}
               options={[
-                { value: "", label: "Текущая модель агента" },
+                { value: "", label: currentModel || "Модель агента" },
                 ...(model && !catalog.some(item => item.id === model)
                   ? [{ value: model, label: model }]
                   : []),

@@ -71,6 +71,9 @@ export function AgentPanel({
   const [settings, setSettings] = useState<Agent>()
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const [headerActions, setHeaderActions] = useState<HTMLDivElement | null>(
+    null
+  )
   const canLaunch = chatAllowed && !readOnly
   const request = useRef(0)
   const invalidate = useCallback(() => {
@@ -303,10 +306,15 @@ export function AgentPanel({
               {active && <AgentIcon agent={active.agent_type} />}
               {active ? agents[active.agent_type] : "Чат проекта"}
             </strong>
+            <div
+              className="ocean-session-header-actions"
+              ref={setHeaderActions}
+            />
             <Button
               size="icon"
               variant="ghost"
               aria-label="Закрыть чат"
+              title="Закрыть панель. Сессия продолжит работать"
               onClick={() => onVisible(false)}
             >
               <X size={17} />
@@ -324,7 +332,7 @@ export function AgentPanel({
                 void refresh()
                 void onSessionsChanged()
               }}
-              onSettings={() => setSettings(active.agent_type)}
+              headerActions={headerActions}
             />
           ) : (
             <div className="ocean-empty">

@@ -641,6 +641,25 @@
   align-items: center;
   gap: 8px;
 }
+.ocean-chat-panel > header {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ocean-session-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.ocean-session-header-actions > button {
+  height: 30px;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+.ocean-session-status {
+  color: var(--ocean-muted);
+  font-size: 11px;
+}
 .ocean-login-card {
   border: 0;
   box-shadow: none;
