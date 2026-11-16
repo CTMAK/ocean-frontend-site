@@ -1,11 +1,15 @@
 # Проверки файлового API и синхронизации — 16.11.2026
 
-Реализованы общий durable Storage журнал, HTTP change feed/manifest с ACL,
-привязка snapshots к курсору и общий клиент Frontend. Новые функции ещё не
-переключены на рабочих службах: перед перезапуском Frontend нужно согласование;
-перезапуск Storage отзовёт действующие grants. Backend и Storage проверены
-отдельными экземплярами на тех же VM с отдельными metadata/PG schema/проектами.
-Production URL Backend остаётся HTTPS через Caddy; его маршрутизация не менялась.
+Реализованы и выложены на основной стенд общий durable Storage журнал,
+HTTP change feed/manifest с ACL, привязка snapshots к курсору и общий клиент
+Frontend. Выкладка согласована пользователем: одна активная сессия штатно
+остановлена с сохранением native state, затем обновлены Storage, Backend и
+Frontend. Node и Caddy не перезапускались. Production URL Backend остаётся
+HTTPS через Caddy; маршрутизация не менялась.
+
+Версии приложения: Storage `e3695ab`, Backend `daaf84d`, Frontend `bb56b583`.
+Frontend current: `/opt/ocean-frontend/releases/20261116-bb56b583`.
+Предыдущий release `20261116-b207bf04` сохранён.
 
 ## Автоматические проверки
 
@@ -70,3 +74,17 @@ Browser polls идут примерно раз в 2 секунды; отдель
 зафиксирована в архитектуре, методов отката на этом этапе нет.
 
 Runtime credentials, grant tokens и приватные конфиги не включены в Git.
+
+## Публичный стенд после выкладки
+
+Все 12 сценариев `scripts/check-local-sync.cjs` повторены на
+`https://public.ocean.rowolfs.ru`, без page errors. Проверены реальные
+production Frontend→Backend→Storage вызовы, отдельный проект тестового аккаунта,
+чтение/запись локальных OPFS handles, обе гонки editor/local, server CAS,
+удаление файла/директории и pause/resume.
+
+Ещё 4 API проверки прошли через public Frontend proxy: manifest и write event
+имеют одинаковую metadata version; удаление публикуется в feed; создание
+snapshot идемпотентно и связано с cursor; анонимный запрос feed получает 401.
+Public Frontend и Backend readiness вернули 200. Backup PG/Storage metadata
+сохранены с правами 0600. Rollback API/UI не добавлялся.
