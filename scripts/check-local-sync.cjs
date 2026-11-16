@@ -138,7 +138,7 @@ const base = process.env.OCEAN_TEST_URL || "http://127.0.0.1:3100"
     return p.evaluate(async () => {
       const out = []
       for await (const [name, h] of window.__syncdir.entries())
-        if (name.startsWith("Saved "))
+        if (name.startsWith("1 saved at ") || name.startsWith("Saved "))
           out.push({
             name,
             size: (await h.getFile()).size,
@@ -200,10 +200,9 @@ const base = process.env.OCEAN_TEST_URL || "http://127.0.0.1:3100"
     await p.waitForTimeout(700)
     const initial = await markers()
     assert.equal(initial.length, 1)
-    assert.match(
-      initial[0].name,
-      /^Saved \d{2}꞉\d{2} │ \d{4}\.\d{2}\.\d{2}\.txt$/u
-    )
+    assert.match(initial[0].name, /^1 saved at .+ │ .+$/u)
+    assert.ok(!initial[0].name.endsWith(".txt"))
+    assert.doesNotMatch(initial[0].name, /[<>:"/\\|?*\x00-\x1f]/u)
     assert.equal(initial[0].size, 0)
     assert.equal(
       await local("note.txt"),
@@ -231,7 +230,11 @@ const base = process.env.OCEAN_TEST_URL || "http://127.0.0.1:3100"
     assert.deepEqual(await markers(), initial)
     const list = (await api("/projects/" + project + "/files?path=")).data
       .entries
-    assert.ok(!list.some(name => name.startsWith("Saved ")))
+    assert.ok(
+      !list.some(
+        name => name.startsWith("1 saved at ") || name.startsWith("Saved ")
+      )
+    )
     ok("idle_scans_do_not_change_marker_and_marker_is_never_uploaded")
     await p.evaluate(() => {
       const Original = Date

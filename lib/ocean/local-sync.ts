@@ -50,10 +50,34 @@ export type SyncStatus = {
   permissionRequired?: boolean
 }
 const markerPattern =
-  /^Saved \d{2}꞉\d{2} │ \d{4}\.\d{2}\.\d{2}(?: \(Ocean\d*\))?\.txt$/u
+  /^(?:Saved \d{2}꞉\d{2} │ \d{4}\.\d{2}\.\d{2}(?: \(Ocean\d*\))?\.txt|1 saved at [^/\\\x00-\x1f]+ │ [^/\\\x00-\x1f]+)$/u
+function filenameDatePart(value: string) {
+  const replacements: Record<string, string> = {
+    ":": "꞉",
+    "/": "∕",
+    "\\": "＼",
+    "|": "│",
+    "<": "＜",
+    ">": "＞",
+    '"': "＂",
+    "?": "？",
+    "*": "＊"
+  }
+  return value
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, char => replacements[char] ?? "")
+    .replace(/[\u061c\u200e\u200f]/g, "")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .replace(/[. ]+$/u, "")
+}
 export function markerName(date = new Date()) {
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `Saved ${pad(date.getHours())}꞉${pad(date.getMinutes())} │ ${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())}.txt`
+  const time = filenameDatePart(
+    new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(date)
+  )
+  const day = filenameDatePart(
+    new Intl.DateTimeFormat(undefined, { dateStyle: "short" }).format(date)
+  )
+  return `1 saved at ${time} │ ${day}`
 }
 export function safeParts(path: string) {
   const parts = path.split("/")
@@ -260,10 +284,10 @@ export class LocalSync {
     this.markerTimer = setTimeout(() => {
       void this.enqueue(async () => {
         if (!this.changed) return
-        let name = markerName(),
+        const base = markerName()
+        let name = base,
           suffix = 0
-        while (this.remotePaths.has(name))
-          name = markerName().replace(".txt", ` (Ocean${++suffix}).txt`)
+        while (this.remotePaths.has(name)) name = `${base} (Ocean${++suffix})`
         const handle = await this.record.directory.getFileHandle(name, {
           create: true
         })
