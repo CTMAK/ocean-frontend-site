@@ -93,7 +93,7 @@ function decode(content: string) {
   }
 }
 
-function download(document: Document) {
+function download(document: Pick<Document, "content" | "path">) {
   const url = URL.createObjectURL(new Blob([fileBytes(document.content)]))
   const link = window.document.createElement("a")
   link.href = url
@@ -156,6 +156,9 @@ export function ProjectFiles({
   const [sharing, setSharing] = useState<Entry>()
   const [uploadError, setUploadError] = useState("")
   const [uploadStatus, setUploadStatus] = useState("")
+  const [downloading, setDownloading] = useState("")
+  const [downloadError, setDownloadError] = useState("")
+  const downloadBusy = useRef(false)
   const uploadBusy = useRef(false)
   const uploadInput = useRef<HTMLInputElement>(null)
   const folderReads = useRef(new Map<string, AbortController>())
@@ -689,6 +692,22 @@ export function ProjectFiles({
     })
   }
 
+  async function downloadEntry(entry: Entry) {
+    if (downloadBusy.current) return
+    downloadBusy.current = true
+    setDownloading(entry.name)
+    setDownloadError("")
+    try {
+      const data = await readFile(api, id, entry.path)
+      download({ path: entry.path, content: data.content })
+    } catch (error) {
+      setDownloadError(entry.name + ": " + errorMessage(error))
+    } finally {
+      downloadBusy.current = false
+      setDownloading("")
+    }
+  }
+
   function renderFolder(folder: string) {
     const data = Object.hasOwn(folders, folder) ? folders[folder] : undefined
     return (
@@ -713,6 +732,10 @@ export function ProjectFiles({
             ? entry.path === directory
             : entry.path === path
           const Icon = isFolder ? (isOpen ? FolderOpen : Folder) : FileText
+          const editable =
+            !readOnly &&
+            canEdit(project, entry.path) &&
+            canEdit(project, parentOf(entry.path), true)
           return (
             <div key={entry.path}>
               <div
@@ -758,41 +781,51 @@ export function ProjectFiles({
                     onOpen={openDirectorySession}
                   />
                 )}
-                {!readOnly &&
-                  canEdit(project, entry.path) &&
-                  canEdit(project, parentOf(entry.path), true) && (
-                    <DropdownMenu modal={false}>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          type="button"
-                          className="ocean-tree-menu"
-                          disabled={saving}
-                          title={"Действия: " + entry.name}
-                          aria-label={"Действия: " + entry.name}
+                {(!isFolder || editable) && (
+                  <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className="ocean-tree-menu"
+                        disabled={saving}
+                        title={"Действия: " + entry.name}
+                        aria-label={"Действия: " + entry.name}
+                      >
+                        <MoreHorizontal size={16} />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {!isFolder && (
+                        <DropdownMenuItem
+                          disabled={Boolean(downloading)}
+                          onSelect={() => void downloadEntry(entry)}
                         >
-                          <MoreHorizontal size={16} />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        {project.role === "owner" && (
-                          <DropdownMenuItem onSelect={() => setSharing(entry)}>
-                            Поделиться
+                          <Download size={15} /> Скачать
+                        </DropdownMenuItem>
+                      )}
+                      {project.role === "owner" && (
+                        <DropdownMenuItem onSelect={() => setSharing(entry)}>
+                          Поделиться
+                        </DropdownMenuItem>
+                      )}
+                      {editable && (
+                        <>
+                          <DropdownMenuItem
+                            onSelect={() => editEntry(entry, false)}
+                          >
+                            Переименовать
                           </DropdownMenuItem>
-                        )}
-                        <DropdownMenuItem
-                          onSelect={() => editEntry(entry, false)}
-                        >
-                          Переименовать
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-red-600 dark:text-red-400"
-                          onSelect={() => editEntry(entry, true)}
-                        >
-                          Удалить
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
+                          <DropdownMenuItem
+                            className="text-red-600 dark:text-red-400"
+                            onSelect={() => editEntry(entry, true)}
+                          >
+                            Удалить
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
               </div>
               {isFolder && isOpen && (
                 <div className="ocean-tree-branch">
@@ -898,6 +931,16 @@ export function ProjectFiles({
           {uploadStatus && (
             <p role="status" className="ocean-tree-status ocean-upload-status">
               {uploadStatus}
+            </p>
+          )}
+          {downloading && (
+            <p role="status" className="ocean-tree-status">
+              Скачиваем {downloading}…
+            </p>
+          )}
+          {downloadError && (
+            <p role="alert" className="ocean-tree-status ocean-error">
+              {downloadError}
             </p>
           )}
           <nav
