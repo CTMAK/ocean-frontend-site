@@ -38,7 +38,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
-import { errorMessage, type OceanApi } from "@/lib/ocean/api"
+import { ApiError, errorMessage, type OceanApi } from "@/lib/ocean/api"
 import {
   base64Text,
   base64Bytes,
@@ -60,6 +60,7 @@ import { FileSearch } from "./file-search"
 import { ShareProject } from "./share-project"
 import { FileConflict } from "./file-conflict"
 import { draftKey, loadDraft, storeDraft } from "@/lib/ocean/drafts"
+import { useTreeUpload } from "./use-tree-upload"
 
 type Document = {
   path: string
@@ -154,6 +155,8 @@ export function ProjectFiles({
   const [action, setAction] = useState<Action>()
   const [sharing, setSharing] = useState<Entry>()
   const [uploadError, setUploadError] = useState("")
+  const [uploadStatus, setUploadStatus] = useState("")
+  const uploadBusy = useRef(false)
   const uploadInput = useRef<HTMLInputElement>(null)
   const folderReads = useRef(new Map<string, AbortController>())
   const fileRead = useRef<AbortController>(null)
@@ -467,27 +470,77 @@ export function ProjectFiles({
     })
   }
 
-  async function uploadLocalFile(local: File) {
-    if (directoryReadOnly) return
-    if (!mayLeave()) return
+  function revealUploadDirectory(folder: string) {
+    const parts = folder.split("/").filter(Boolean)
+    const ancestors = parts.map((_, index) =>
+      parts.slice(0, index + 1).join("/")
+    )
+    setExpanded(current => new Set([...current, ...ancestors]))
+    if (!folders[folder]?.entries && !folderReads.current.has(folder))
+      void refresh(folder)
+  }
+
+  async function uploadLocalFiles(
+    files: File[],
+    destination: string,
+    openAfter = false
+  ) {
+    if (!files.length || saving || uploadBusy.current) return
+    if (readOnly || !canEdit(project, destination, true)) {
+      setUploadError("У вас нет прав на загрузку в эту папку.")
+      return
+    }
+    if (openAfter && files.length === 1 && !mayLeave()) return
+    uploadBusy.current = true
+    editorState.current.saving = true
     setUploadError("")
     setSaving(true)
     onBusy(true)
+    const errors: string[] = []
+    const uploaded: string[] = []
+    const label = project.name + (destination ? " / " + destination : "")
     try {
-      if (local.size > 16 * 1024 * 1024)
-        throw new Error("Максимальный размер файла — 16 МБ")
-      const target = childPath(directory, local.name)
-      const content = base64Bytes(new Uint8Array(await local.arrayBuffer()))
-      await writeFile(api, id, target, content, null)
-      await refresh(directory)
-      await openFile(target)
-    } catch (error) {
-      setUploadError(errorMessage(error))
+      for (const [index, local] of files.entries()) {
+        setUploadStatus(`Загрузка ${index + 1} из ${files.length} → ${label}`)
+        try {
+          if (local.size > 16 * 1024 * 1024)
+            throw new Error("Максимальный размер файла — 16 МБ")
+          const target = childPath(destination, local.name)
+          const content = base64Bytes(new Uint8Array(await local.arrayBuffer()))
+          await writeFile(api, id, target, content, null)
+          uploaded.push(target)
+        } catch (error) {
+          const message =
+            error instanceof ApiError &&
+            error.problem.code === "RevisionConflict"
+              ? "Файл с таким именем уже существует. Переименуйте загружаемый файл."
+              : errorMessage(error)
+          errors.push(local.name + ": " + message)
+        }
+      }
+      if (uploaded.length) {
+        revealUploadDirectory(destination)
+        await refresh(destination)
+        if (openAfter && files.length === 1) await openFile(uploaded[0])
+      }
+      setUploadStatus(
+        `Загружено ${uploaded.length} из ${files.length} → ${label}`
+      )
+      setUploadError(errors.join("\n"))
     } finally {
+      uploadBusy.current = false
       setSaving(false)
       onBusy(false)
     }
   }
+
+  const treeUpload = useTreeUpload({
+    root,
+    canUpload: folder => !saving && !readOnly && canEdit(project, folder, true),
+    expand: revealUploadDirectory,
+    upload: uploadLocalFiles,
+    reject: setUploadError
+  })
 
   function editEntry(entry: Entry, remove: boolean) {
     if (
@@ -579,7 +632,17 @@ export function ProjectFiles({
           const Icon = isFolder ? (isOpen ? FolderOpen : Folder) : FileText
           return (
             <div key={entry.path}>
-              <div className="ocean-tree-row" data-active={active}>
+              <div
+                className="ocean-tree-row"
+                data-active={active}
+                data-upload-directory={
+                  isFolder ? entry.path : parentOf(entry.path)
+                }
+                data-drop-target={
+                  isFolder && treeUpload.target?.directory === entry.path
+                }
+                data-drop-allowed={treeUpload.target?.allowed}
+              >
                 <button
                   type="button"
                   disabled={saving}
@@ -697,11 +760,13 @@ export function ProjectFiles({
                 <input
                   ref={uploadInput}
                   type="file"
+                  multiple
                   hidden
                   onChange={event => {
-                    const local = event.target.files?.[0]
+                    const files = Array.from(event.target.files || [])
                     event.target.value = ""
-                    if (local) void uploadLocalFile(local)
+                    if (files.length)
+                      void uploadLocalFiles(files, directory, true)
                   }}
                 />
                 <Button
@@ -741,12 +806,30 @@ export function ProjectFiles({
             </Button>
           </div>
           {uploadError && (
-            <p role="alert" className="ocean-tree-status ocean-error">
+            <p
+              role="alert"
+              className="ocean-tree-status ocean-upload-error ocean-error"
+            >
               {uploadError}
             </p>
           )}
-          <nav className="ocean-tree" aria-label="Дерево файлов">
-            <div className="ocean-tree-row" data-active={directory === root}>
+          {uploadStatus && (
+            <p role="status" className="ocean-tree-status ocean-upload-status">
+              {uploadStatus}
+            </p>
+          )}
+          <nav
+            className="ocean-tree"
+            aria-label="Дерево файлов"
+            {...treeUpload.handlers}
+          >
+            <div
+              className="ocean-tree-row"
+              data-active={directory === root}
+              data-upload-directory={root}
+              data-drop-target={treeUpload.target?.directory === root}
+              data-drop-allowed={treeUpload.target?.allowed}
+            >
               <button
                 type="button"
                 title={root || project.name}
@@ -773,6 +856,27 @@ export function ProjectFiles({
                 </p>
               )}
           </nav>
+          {treeUpload.target && (
+            <div
+              className="ocean-upload-target"
+              data-allowed={treeUpload.target.allowed}
+              role="status"
+            >
+              <Upload size={16} aria-hidden="true" />
+              <span>
+                <strong>
+                  {treeUpload.target.allowed
+                    ? "Загрузить в папку"
+                    : saving
+                      ? "Дождитесь завершения операции"
+                      : "Нет прав на загрузку"}
+                </strong>
+                {project.name}
+                {treeUpload.target.directory &&
+                  " / " + treeUpload.target.directory}
+              </span>
+            </div>
+          )}
           <div ref={setAgentHost} />
         </aside>
       )}

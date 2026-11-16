@@ -1685,3 +1685,83 @@
     height: 25dvh;
   }
 }
+.ocean-classic .ocean-tree-row[data-drop-target="true"] {
+  position: relative;
+  background: color-mix(in srgb, var(--ocean-blue) 13%, var(--ocean-sidebar));
+  color: var(--ocean-blue);
+}
+.ocean-classic .ocean-tree-row[data-drop-target="true"]::after {
+  content: "";
+  position: absolute;
+  left: 22px;
+  right: 8px;
+  bottom: 0;
+  height: 2px;
+  background: var(--ocean-blue);
+  pointer-events: none;
+}
+.ocean-classic .ocean-tree-row[data-drop-target="true"]::before {
+  content: "";
+  position: absolute;
+  left: 19px;
+  bottom: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ocean-blue);
+  pointer-events: none;
+}
+.ocean-classic
+  .ocean-tree-row[data-drop-target="true"][data-drop-allowed="false"] {
+  color: var(--ocean-danger);
+  background: var(--ocean-hover);
+}
+.ocean-classic
+  .ocean-tree-row[data-drop-target="true"][data-drop-allowed="false"]::before,
+.ocean-classic
+  .ocean-tree-row[data-drop-target="true"][data-drop-allowed="false"]::after {
+  background: var(--ocean-danger);
+}
+.ocean-classic .ocean-panels {
+  position: relative;
+}
+.ocean-upload-target {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  width: calc(var(--ocean-rail-width) - 16px);
+  z-index: 40;
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--ocean-blue);
+  border-top-width: 2px;
+  border-radius: 4px;
+  box-shadow: 0 4px 14px #0002;
+  background: var(--ocean-canvas);
+  color: var(--ocean-blue);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.ocean-upload-target svg {
+  flex: none;
+  margin-top: 2px;
+}
+.ocean-upload-target strong {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+.ocean-upload-target[data-allowed="false"] {
+  color: var(--ocean-danger);
+  border-color: var(--ocean-danger);
+}
+.ocean-upload-error {
+  white-space: pre-wrap;
+}
+.ocean-upload-status {
+  overflow-wrap: anywhere;
+}
