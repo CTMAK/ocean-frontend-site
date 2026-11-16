@@ -3,6 +3,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import { AgentPanel } from "@/components/chat/agent-panel"
+import { OceanShell } from "@/components/brand/ocean-shell"
 import { officeType } from "@/lib/ocean/office"
 const OfficeEditor = dynamic(
   () => import("./office-editor").then(module => module.OfficeEditor),
@@ -753,9 +754,7 @@ export function ProjectFiles({
           </>
         ) : (
           <div className="ocean-empty ocean-project-welcome">
-            <div className="ocean-welcome-icon">
-              <FolderOpen size={38} />
-            </div>
+            <OceanShell className="ocean-welcome-shell" />
             <span className="ocean-overline">{project.name}</span>
             <h1>Выберите файл</h1>
             <p>

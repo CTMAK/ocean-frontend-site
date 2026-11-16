@@ -2,7 +2,8 @@
 
 import { type FormEvent, useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { ArrowRight, FolderOpen, FileText, CornerDownRight } from "lucide-react"
+import { ArrowRight } from "lucide-react"
+import { OceanShell } from "@/components/brand/ocean-shell"
 import { Logo } from "@/app/(marketing)/_components/logo"
 import { ModeToggle } from "@/components/mode-toggle"
 import { Button } from "@/components/ui/button"
@@ -81,7 +82,7 @@ export function OceanWorkspace() {
   }
 
   return (
-    <div className="ocean-app ocean-login">
+    <div className="ocean-app ocean-login ocean-classic">
       <header className="ocean-topbar">
         <Link href="/" aria-label="Ocean, главная">
           <Logo />
@@ -102,24 +103,7 @@ export function OceanWorkspace() {
             Продолжи проект с того места, где остановился. Файлы, материалы и
             заметки уже ждут тебя.
           </p>
-          <div className="ocean-login-illustration" aria-hidden="true">
-            <div className="ocean-folder-tile">
-              <FolderOpen size={28} />
-              <span>
-                Мой проект<small>Место для следующей идеи</small>
-              </span>
-            </div>
-            <div className="ocean-note-tile">
-              <FileText size={20} />
-              <span>план.md</span>
-              <CornerDownRight size={18} />
-            </div>
-            <div className="ocean-note-lines">
-              <i />
-              <i />
-              <i />
-            </div>
-          </div>
+          <OceanShell className="ocean-login-shell" />
         </section>
         <section className="ocean-login-card">
           {access.status === "loading" && (

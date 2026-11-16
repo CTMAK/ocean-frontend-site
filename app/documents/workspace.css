@@ -535,119 +535,70 @@
   grid-template-columns: 1.05fr 1fr;
   gap: clamp(30px, 6vw, 90px);
   padding: clamp(24px, 5vw, 68px) max(24px, calc((100vw - 1140px) / 2));
-  background: var(--ocean-sidebar);
+  background: var(--ocean-canvas);
   align-items: center;
 }
 .ocean-login-intro {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  align-self: stretch;
   display: flex;
   flex-direction: column;
   justify-content: center;
+  align-items: flex-start;
   width: 100%;
-  min-height: 570px;
-  padding: clamp(28px, 4vw, 50px);
-  border-radius: 22px;
-  color: #f1f8ff;
-  background: linear-gradient(145deg, #091933 25%, #0b5059);
-}
-.ocean-login-intro::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  width: 460px;
-  height: 460px;
-  border: 1px solid #7ed3d23b;
-  border-radius: 50%;
-  bottom: -310px;
-  right: -100px;
-  box-shadow:
-    0 0 0 40px #7ed3d20c,
-    0 0 0 80px #7ed3d20c;
-}
-.ocean-login-intro .ocean-overline {
-  color: #93e1dd;
+  min-height: 520px;
+  padding: clamp(20px, 3vw, 40px);
 }
 .ocean-login-intro h2 {
-  font-family: Montserrat, sans-serif;
   font-size: clamp(30px, 3.6vw, 48px);
-  font-weight: 700;
+  font-weight: 650;
   line-height: 1.15;
   letter-spacing: -0.045em;
-  margin-top: 24px;
+  margin-top: 20px;
 }
 .ocean-login-intro h2 em {
-  color: #8aecd8;
+  color: var(--ocean-blue);
   font-style: normal;
 }
 .ocean-login-intro > p {
-  color: #c5dce6;
+  color: var(--ocean-muted);
   font-size: 15px;
   line-height: 1.8;
   margin-top: 20px;
-  max-width: 340px;
+  max-width: 370px;
 }
-.ocean-login-illustration {
-  margin-top: 36px;
-  width: min(100%, 330px);
-}
-.ocean-folder-tile {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 19px;
-  border: 1px solid #9bd5dc40;
-  background: #ffffff0b;
-  border-radius: 13px;
-  color: #a0eedf;
-}
-.ocean-folder-tile > span {
-  color: #f1faff;
-  font-weight: 600;
-  font-size: 15px;
-}
-.ocean-folder-tile small {
+.ocean-shell {
   display: block;
-  font-weight: 400;
-  color: #b9d4de;
-  font-size: 11px;
-  margin-top: 4px;
+  object-fit: contain;
+  height: auto;
+  flex: none;
 }
-.ocean-note-tile {
+.ocean-login-shell {
+  width: min(100%, 270px);
+  margin-top: 12px;
+  align-self: center;
+}
+.ocean-welcome-shell {
+  width: clamp(150px, 21vw, 250px);
+}
+.ocean-agent-icon {
+  display: inline-block;
+  flex: 0 0 17px;
+  width: 17px;
+  height: 17px;
+  background: currentColor;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+}
+.ocean-agent-icon[data-agent="claude"] {
+  color: #d97757;
+}
+.ocean-chat-panel > header > strong {
   display: flex;
-  gap: 10px;
   align-items: center;
-  padding: 14px 17px;
-  border-radius: 9px 9px 0 0;
-  background: #edf8fd;
-  color: #154959;
-  margin: 14px 0 0 25px;
-  font-size: 12px;
-}
-.ocean-note-tile svg:last-child {
-  margin-left: auto;
-}
-.ocean-note-lines {
-  background: #edf8fd;
-  margin-left: 25px;
-  padding: 0 17px 18px;
-  border-radius: 0 0 9px 9px;
-  display: grid;
-  gap: 6px;
-}
-.ocean-note-lines i {
-  width: 90%;
-  height: 4px;
-  background: #c5dfe7;
-  border-radius: 2px;
-}
-.ocean-note-lines i:nth-child(2) {
-  width: 65%;
-}
-.ocean-note-lines i:last-child {
-  width: 78%;
+  gap: 8px;
 }
 .ocean-login-card {
   border: 0;
@@ -704,8 +655,9 @@
     max-width: 100%;
     margin-top: 12px;
   }
-  .ocean-login-illustration {
-    display: none;
+  .ocean-login-shell {
+    width: 140px;
+    margin-top: 0;
   }
   .ocean-login-card {
     padding: 18px 0;
@@ -1436,17 +1388,6 @@
   font-size: 13px;
 }
 
-.ocean-login-intro {
-  background: linear-gradient(150deg, #0646c8, #0088c4);
-}
-.ocean-login-intro h2 em {
-  color: #d9f8ff;
-}
-.ocean-login-intro .ocean-overline,
-.ocean-login-intro > p {
-  color: #edf7ff;
-}
-
 @media (max-width: 960px) {
   .ocean-classic .ocean-panels[data-sidebar="true"][data-chat="true"] {
     grid-template-columns: minmax(0, 1fr);
@@ -1468,4 +1409,12 @@
   .ocean-classic .ocean-document .ocean-text-editor {
     font-size: 15px;
   }
+}
+
+.ocean-classic .ocean-primary {
+  background: #0646c8;
+  color: #fff;
+}
+.ocean-classic .ocean-primary:hover {
+  background: #0439a6;
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { MessageSquare, Settings, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { AgentIcon } from "@/components/brand/agent-icon"
 import { errorMessage, type OceanApi } from "@/lib/ocean/api"
 import {
   agents,
@@ -31,6 +32,7 @@ function AgentChoices({
       disabled={busy}
       onClick={() => void onStart(agent)}
     >
+      <AgentIcon agent={agent} />
       {agents[agent]}
     </Button>
   ))
@@ -192,7 +194,7 @@ export function AgentPanel({
                 {(Object.keys(agents) as Agent[]).map(agent => (
                   <div key={agent}>
                     <button disabled={busy} onClick={() => void start(agent)}>
-                      <MessageSquare size={14} />
+                      <AgentIcon agent={agent} />
                       {agents[agent]}
                     </button>
                     <button
@@ -205,7 +207,7 @@ export function AgentPanel({
                 ))}
               </div>
             )}
-            <h3>Сессии этой папки</h3>
+            <h3>Сессии этой директории</h3>
             {!chatAllowed && (
               <p className="ocean-session-note">
                 Чат доступен владельцу проекта.
@@ -261,6 +263,7 @@ export function AgentPanel({
         <aside className="ocean-chat-panel" aria-label="Чат агента">
           <header>
             <strong>
+              {active && <AgentIcon agent={active.agent_type} />}
               {active ? agents[active.agent_type] : "Чат проекта"}
             </strong>
             <Button
