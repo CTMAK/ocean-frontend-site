@@ -16,6 +16,7 @@ export type Session = {
   harness_version: string
   epoch: number
   created_at: string
+  observation_fresh?: boolean
 }
 export type AgentConfig = {
   agent_type: Agent
@@ -39,6 +40,17 @@ export const listSessions = (
     signal
   )
 
+export const listProjectSessions = (
+  api: OceanApi,
+  project: string,
+  signal?: AbortSignal
+) =>
+  api.all<Session>(
+    "/projects/" + encodeURIComponent(project) + "/sessions",
+    {},
+    signal
+  )
+
 export async function launchSession(
   api: OceanApi,
   project: string,
@@ -50,7 +62,9 @@ export async function launchSession(
     "/projects/" + encodeURIComponent(project) + "/sessions",
     {
       path,
-      title: Array.from(agents[agent] + " · " + (path || "Проект")).slice(0, 200).join(""),
+      title: Array.from(agents[agent] + " · " + (path || "Проект"))
+        .slice(0, 200)
+        .join(""),
       agent_type: agent,
       interface: "chat"
     }

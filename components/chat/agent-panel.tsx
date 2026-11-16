@@ -47,7 +47,9 @@ export function AgentPanel({
   sidebar,
   visible,
   onVisible,
-  onFiles
+  onFiles,
+  requestedSession,
+  onSessionsChanged
 }: {
   api: OceanApi
   project: string
@@ -58,6 +60,8 @@ export function AgentPanel({
   visible: boolean
   onVisible: (value: boolean) => void
   onFiles: () => void
+  requestedSession?: { session: Session }
+  onSessionsChanged: () => Promise<void>
 }) {
   const [sessions, setSessions] = useState<Session[]>([])
   const [session, setSession] = useState<Session>()
@@ -108,30 +112,54 @@ export function AgentPanel({
     }
   }, [directory, refresh, invalidate])
 
-  async function open(item: Session) {
-    if (busy) return
-    const selectedScope = directory
-    setBusy(true)
-    setError("")
-    try {
-      let current = await getSession(api, item.id)
-      if (
-        !readOnly &&
-        current.status === "Stopped" &&
-        current.harness_version === "chat-v1"
-      )
-        current = await lifecycle(api, current, "resume")
-      if (mounted.current && scope.current === selectedScope) {
-        setSession(current)
-        onVisible(true)
+  const open = useCallback(
+    async (item: Session) => {
+      if (busy) return
+      const selectedScope = directory
+      setBusy(true)
+      setError("")
+      try {
+        let current = await getSession(api, item.id)
+        if (
+          !readOnly &&
+          current.status === "Stopped" &&
+          current.harness_version === "chat-v1"
+        )
+          current = await lifecycle(api, current, "resume")
+        if (mounted.current && scope.current === selectedScope) {
+          setSession(current)
+          onVisible(true)
+        }
+        await refresh()
+        await onSessionsChanged()
+      } catch (error) {
+        if (mounted.current) setError(errorMessage(error))
+      } finally {
+        if (mounted.current) setBusy(false)
       }
-      await refresh()
-    } catch (error) {
-      if (mounted.current) setError(errorMessage(error))
-    } finally {
-      if (mounted.current) setBusy(false)
+    },
+    [api, busy, directory, readOnly, onVisible, refresh, onSessionsChanged]
+  )
+
+  const consumedRequest = useRef<typeof requestedSession>(undefined)
+  useEffect(() => {
+    if (
+      !requestedSession ||
+      requestedSession === consumedRequest.current ||
+      busy ||
+      requestedSession.session.scope !== directory
+    )
+      return
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled) return
+      consumedRequest.current = requestedSession
+      void open(requestedSession.session)
+    })
+    return () => {
+      cancelled = true
     }
-  }
+  }, [requestedSession, directory, busy, open])
 
   const start = useCallback(
     async (agent: Agent) => {
@@ -154,13 +182,14 @@ export function AgentPanel({
           onVisible(true)
         }
         await refresh()
+        await onSessionsChanged()
       } catch (error) {
         if (mounted.current) setError(errorMessage(error))
       } finally {
         if (mounted.current) setBusy(false)
       }
     },
-    [api, busy, directory, onVisible, project, refresh]
+    [api, busy, directory, onVisible, project, refresh, onSessionsChanged]
   )
 
   const active = session?.scope === directory ? session : undefined
@@ -232,7 +261,10 @@ export function AgentPanel({
                     data-active={active?.id === item.id}
                     onClick={() => void open(item)}
                   >
-                    <strong>{item.title}</strong>
+                    <strong>
+                      <AgentIcon agent={item.agent_type} />
+                      {item.title}
+                    </strong>
                     <span>
                       {agents[item.agent_type]} ·{" "}
                       {(
@@ -285,6 +317,7 @@ export function AgentPanel({
               onSession={value => {
                 setSession(value)
                 void refresh()
+                void onSessionsChanged()
               }}
               onSettings={() => setSettings(active.agent_type)}
             />

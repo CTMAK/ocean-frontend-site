@@ -595,6 +595,47 @@
 .ocean-agent-icon[data-agent="claude"] {
   color: #d97757;
 }
+.ocean-folder-sessions {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 3px;
+}
+.ocean-session-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 5px;
+  color: var(--ocean-ink);
+}
+.ocean-session-badge:hover {
+  background: var(--ocean-canvas);
+}
+.ocean-session-dot {
+  position: absolute;
+  right: 1px;
+  bottom: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ocean-muted);
+  box-shadow: 0 0 0 2px var(--ocean-sidebar);
+}
+.ocean-session-badge[data-state="running"] .ocean-session-dot {
+  background: #22a06b;
+}
+.ocean-session-badge[data-state="pending"] .ocean-session-dot {
+  background: #d19518;
+}
+.ocean-session-badge[data-state="error"] .ocean-session-dot {
+  background: #d54b4b;
+}
+.ocean-session-list strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .ocean-chat-panel > header > strong {
   display: flex;
   align-items: center;

@@ -3,6 +3,9 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import { AgentPanel } from "@/components/chat/agent-panel"
+import { FolderSessions } from "@/components/chat/folder-sessions"
+import { useProjectSessions } from "@/components/chat/use-project-sessions"
+import { type Session } from "@/lib/ocean/sessions"
 import { OceanShell } from "@/components/brand/ocean-shell"
 import { officeType } from "@/lib/ocean/office"
 const OfficeEditor = dynamic(
@@ -120,6 +123,8 @@ export function ProjectFiles({
   onBusy: (busy: boolean) => void
 }) {
   const id = project.id
+  const projectSessions = useProjectSessions(api, id, chatAllowed)
+  const [sessionRequest, setSessionRequest] = useState<{ session: Session }>()
   const [folders, setFolders] = useState<Record<string, FolderState>>({})
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [directory, setDirectory] = useState("")
@@ -249,6 +254,12 @@ export function ProjectFiles({
         void refresh(folder)
     }
     setExpanded(next)
+  }
+
+  function openDirectorySession(session: Session) {
+    selectDirectory(session.scope)
+    setSessionRequest({ session })
+    setChat(true)
   }
 
   async function openFile(next: string) {
@@ -464,6 +475,14 @@ export function ProjectFiles({
                   <Icon size={16} />
                   <span className="ocean-truncate">{entry.name}</span>
                 </button>
+                {isFolder && (
+                  <FolderSessions
+                    path={entry.path}
+                    sessions={projectSessions.sessions}
+                    stale={Boolean(projectSessions.error)}
+                    onOpen={openDirectorySession}
+                  />
+                )}
                 {!readOnly && (
                   <DropdownMenu modal={false}>
                     <DropdownMenuTrigger asChild>
@@ -600,6 +619,12 @@ export function ProjectFiles({
                 <FolderOpen size={16} />{" "}
                 <span className="ocean-truncate">{project.name}</span>
               </button>
+              <FolderSessions
+                path=""
+                sessions={projectSessions.sessions}
+                stale={Boolean(projectSessions.error)}
+                onOpen={openDirectorySession}
+              />
             </div>
             <div className="ocean-tree-branch">{renderFolder("")}</div>
           </nav>
@@ -789,6 +814,8 @@ export function ProjectFiles({
         visible={showChat}
         onVisible={setChat}
         onFiles={refreshVisible}
+        requestedSession={sessionRequest}
+        onSessionsChanged={projectSessions.refresh}
       />
       {search && (
         <FileSearch
