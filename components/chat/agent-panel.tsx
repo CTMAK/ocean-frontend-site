@@ -223,20 +223,6 @@ export function AgentPanel({
     session?.scope === directory && modeOf(session) === mode
       ? session
       : undefined
-  const running = sessions.some(
-    item => item.status === "Running" && item.scope === directory
-  )
-  const refreshFiles = useRef(onFiles)
-  useEffect(() => {
-    refreshFiles.current = onFiles
-  }, [onFiles])
-  useEffect(() => {
-    if (!running) return
-    const timer = setInterval(() => {
-      if (!document.hidden) refreshFiles.current()
-    }, 4500)
-    return () => clearInterval(timer)
-  }, [running])
   return (
     <>
       {sidebar &&

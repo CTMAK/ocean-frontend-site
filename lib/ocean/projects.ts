@@ -65,18 +65,22 @@ export async function listDirectory(
   api: OceanApi,
   id: string,
   directory: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  previous?: Entry[],
+  refreshTypes = true
 ) {
   const endpoint = filesPath(id)
   const { entries } = await api.request<{ entries: string[] }>(
     endpoint + "?" + queryPath(directory),
     { signal }
   )
+  const known = new Map(previous?.map(entry => [entry.name, entry]))
   const children: Entry[] = []
   for (let offset = 0; offset < entries.length; offset += 8) {
     const batch = await Promise.all(
       entries.slice(offset, offset + 8).map(async name => {
         const path = directory ? directory + "/" + name : name
+        if (!refreshTypes && known.has(name)) return known.get(name)!
         try {
           const stat = await api.request<{ type: Entry["kind"] }>(
             endpoint + "/stat?" + queryPath(path) + "&include_revision=false",
@@ -91,9 +95,17 @@ export async function listDirectory(
     )
     for (const entry of batch) if (entry) children.push(entry)
   }
-  return children.sort(
+  children.sort(
     (a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)
   )
+  return previous?.length === children.length &&
+    children.every(
+      (entry, index) =>
+        entry.path === previous[index].path &&
+        entry.kind === previous[index].kind
+    )
+    ? previous
+    : children
 }
 
 export const readFile = (

@@ -159,6 +159,11 @@ export function ProjectFiles({
   const uploadBusy = useRef(false)
   const uploadInput = useRef<HTMLInputElement>(null)
   const folderReads = useRef(new Map<string, AbortController>())
+  const folderCache = useRef<Record<string, FolderState>>({})
+  const typeCheckedAt = useRef(new Map<string, number>())
+  useEffect(() => {
+    folderCache.current = folders
+  }, [folders])
   const fileRead = useRef<AbortController>(null)
   const dirty = officeDirty || (file?.text != null && text !== file.text)
   const office = file && officeType(file.path) ? file : undefined
@@ -235,12 +240,24 @@ export function ProjectFiles({
         pending = false
       }
     }
-    const timer = setInterval(() => {
+    const checkVisible = () => {
       void check()
-    }, 5000)
+    }
+    const timer = setInterval(
+      () => {
+        void check()
+      },
+      file.content.length > 2 * 1024 * 1024 ? 5000 : 2000
+    )
+    document.addEventListener("visibilitychange", checkVisible)
+    window.addEventListener("focus", checkVisible)
+    window.addEventListener("online", checkVisible)
     return () => {
       controller.abort()
       clearInterval(timer)
+      document.removeEventListener("visibilitychange", checkVisible)
+      window.removeEventListener("focus", checkVisible)
+      window.removeEventListener("online", checkVisible)
     }
   }, [api, id, file])
 
@@ -269,33 +286,93 @@ export function ProjectFiles({
   )
 
   const refresh = useCallback(
-    async (folder: string) => {
+    async (folder: string, automatic = false) => {
       const reads = folderReads.current
+      if (automatic && reads.has(folder)) return
       reads.get(folder)?.abort()
       const controller = new AbortController()
       reads.set(folder, controller)
       try {
-        const entries = await listDirectory(api, id, folder, controller.signal)
-        if (!controller.signal.aborted)
-          setFolders(current => ({ ...current, [folder]: { entries } }))
+        const previous = folderCache.current[folder]
+        const refreshTypes =
+          !automatic ||
+          Date.now() - (typeCheckedAt.current.get(folder) || 0) > 10000
+        const entries = await listDirectory(
+          api,
+          id,
+          folder,
+          controller.signal,
+          previous?.entries,
+          refreshTypes
+        )
+        if (!controller.signal.aborted) {
+          if (refreshTypes) typeCheckedAt.current.set(folder, Date.now())
+          if (entries !== previous?.entries || previous?.error) {
+            folderCache.current = {
+              ...folderCache.current,
+              [folder]: { entries }
+            }
+            setFolders(current => ({ ...current, [folder]: { entries } }))
+          }
+        }
       } catch (error) {
-        if (!controller.signal.aborted)
-          setFolders(current => ({
-            ...current,
-            [folder]: { ...current[folder], error: errorMessage(error) }
-          }))
+        if (!controller.signal.aborted) {
+          const message = errorMessage(error)
+          if (folderCache.current[folder]?.error !== message) {
+            folderCache.current = {
+              ...folderCache.current,
+              [folder]: { ...folderCache.current[folder], error: message }
+            }
+            setFolders(current => ({
+              ...current,
+              [folder]: { ...current[folder], error: message }
+            }))
+          }
+          if (
+            folder !== root &&
+            error instanceof ApiError &&
+            [404, 422].includes(error.status)
+          )
+            typeCheckedAt.current.delete(parentOf(folder))
+        }
       } finally {
         if (reads.get(folder) === controller) reads.delete(folder)
       }
     },
-    [api, id]
+    [api, id, root]
   )
 
-  const refreshVisible = useCallback(() => {
-    for (const folder of [root, ...expanded]) {
-      if (!folderReads.current.has(folder)) void refresh(folder)
+  const refreshVisible = useCallback(
+    (automatic = false) => {
+      const visit = (folder: string) => {
+        if (!folderReads.current.has(folder)) void refresh(folder, automatic)
+        for (const entry of folderCache.current[folder]?.entries || []) {
+          if (entry.kind === "directory" && expanded.has(entry.path))
+            visit(entry.path)
+        }
+      }
+      visit(root)
+    },
+    [expanded, refresh, root]
+  )
+
+  useEffect(() => {
+    const check = () => {
+      if (!document.hidden && sidebar && !full && !editorState.current.saving)
+        refreshVisible(true)
     }
-  }, [expanded, refresh, root])
+    queueMicrotask(check)
+    const timer = setInterval(check, 1500)
+    document.addEventListener("visibilitychange", check)
+    window.addEventListener("focus", check)
+    window.addEventListener("online", check)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange", check)
+      window.removeEventListener("focus", check)
+      window.removeEventListener("online", check)
+    }
+  }, [refreshVisible, sidebar, full])
 
   useEffect(() => {
     const reads = folderReads.current
