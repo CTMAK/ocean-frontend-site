@@ -172,6 +172,8 @@ export class EditorManager {
   private connector: OnlyOfficeConnector | null = null;
   private server: EditorServer;
   private dirty = false;
+  private changeVersion = 0;
+  private contentListeners = new Set<() => void>();
   private readOnly = false;
   private editorLang: OnlyOfficeLang = getOnlyOfficeLang();
   private uiTheme: OfficeTheme = "theme-white";
@@ -1472,6 +1474,8 @@ export class EditorManager {
         onDocumentStateChange: (event: { data: boolean }) => {
           if (event.data) {
             this.dirty = true;
+            this.changeVersion++;
+            for (const listener of this.contentListeners) listener();
           }
         },
         // DocsAPI 仅在注册此回调时暴露「文件 → 重命名」入口。
@@ -1702,8 +1706,9 @@ export class EditorManager {
   async export() {
     let snapshot;
     if (this.editor && (!this.readOnly || this.dirty)) {
+      const version = this.changeVersion;
       snapshot = await this.captureDocumentSnapshotAllowingReadOnly();
-      this.dirty = false;
+      if (version === this.changeVersion) this.dirty = false;
     } else {
       snapshot = this.server.getDocumentSnapshot();
     }
@@ -1954,6 +1959,15 @@ export class EditorManager {
 
   isDirty() {
     return this.dirty;
+  }
+
+  getChangeVersion() {
+    return this.changeVersion;
+  }
+
+  onContentChange(listener: () => void) {
+    this.contentListeners.add(listener);
+    return () => { this.contentListeners.delete(listener); };
   }
 
   async subscribe({

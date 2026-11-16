@@ -562,7 +562,13 @@ export function ProjectFiles({
     destination: string,
     openAfter = false
   ) {
-    if (!files.length || saving || uploadBusy.current) return
+    if (
+      !files.length ||
+      saving ||
+      editorState.current.saving ||
+      uploadBusy.current
+    )
+      return
     if (readOnly || !canEdit(project, destination, true)) {
       setUploadError("У вас нет прав на загрузку в эту папку.")
       return
@@ -1122,6 +1128,7 @@ export function ProjectFiles({
                 revision={office.revision}
                 expanded={full}
                 readOnly={fileReadOnly}
+                workspaceBusy={saving}
                 onToggleExpanded={() => {
                   if (full && window.matchMedia("(max-width: 700px)").matches)
                     setSidebar(true)
@@ -1130,6 +1137,7 @@ export function ProjectFiles({
                 onDownloadFile={() => download(office)}
                 onDirty={markOfficeDirty}
                 onBusy={value => {
+                  editorState.current.saving = value
                   setSaving(value)
                   onBusy(value)
                 }}

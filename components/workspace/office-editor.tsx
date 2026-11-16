@@ -10,7 +10,7 @@ import {
   type DocumentReadyData
 } from "@/vendor/onlyoffice/core/eventbus"
 import { ONLYOFFICE_EVENT_KEYS, type FileType } from "@/vendor/onlyoffice/const"
-import { errorMessage, type OceanApi } from "@/lib/ocean/api"
+import { ApiError, errorMessage, type OceanApi } from "@/lib/ocean/api"
 import { base64Bytes, fileBytes, writeFile } from "@/lib/ocean/projects"
 
 export function OfficeEditor({
@@ -21,6 +21,7 @@ export function OfficeEditor({
   revision: initialRevision,
   expanded,
   readOnly,
+  workspaceBusy,
   onToggleExpanded,
   onDownloadFile,
   onDirty,
@@ -34,6 +35,7 @@ export function OfficeEditor({
   revision: string
   expanded: boolean
   readOnly: boolean
+  workspaceBusy: boolean
   onToggleExpanded: () => void
   onDownloadFile: () => void
   onDirty: (value: boolean) => void
@@ -48,8 +50,21 @@ export function OfficeEditor({
   const [ready, setReady] = useState(false)
   const [dirty, setDirty] = useState(!content)
   const [saving, setSaving] = useState(false)
+  const [autoSaving, setAutoSaving] = useState(false)
+  const [autoError, setAutoError] = useState(false)
   const [error, setError] = useState("")
   const [saved, setSaved] = useState(false)
+  const savingRef = useRef(false)
+  const dirtyRef = useRef(!content)
+  const savedVersion = useRef(0)
+  const pendingSave = useRef<{
+    content: string
+    revision: string
+    version: number
+  }>(undefined)
+  const saveAction = useRef<(automatic: boolean) => Promise<void>>(
+    async () => {}
+  )
   const { resolvedTheme } = useTheme()
   const initialTheme = useRef(resolvedTheme)
   useEffect(() => {
@@ -58,6 +73,7 @@ export function OfficeEditor({
   useEffect(() => {
     let cancelled = false
     let instance: OnlyOfficeManager | undefined
+    let unsubscribe: (() => void) | undefined
     const id = "ocean-office-" + crypto.randomUUID()
     const slot = document.createElement("div")
     const node = document.createElement("div")
@@ -91,6 +107,15 @@ export function OfficeEditor({
         if (cancelled) instance.destroy()
         else {
           manager.current = instance
+          savedVersion.current = instance.getEditor().getChangeVersion()
+          if (!readOnly)
+            unsubscribe = instance.getEditor().onContentChange(() => {
+              dirtyRef.current = true
+              setDirty(true)
+              setSaved(false)
+              callbacks.current.onDirty(true)
+            })
+          dirtyRef.current = !readOnly && !bytes
           callbacks.current.onDirty(!readOnly && !bytes)
         }
       } catch (error) {
@@ -99,7 +124,13 @@ export function OfficeEditor({
     }
     void open()
     const timer = setInterval(() => {
-      if (!readOnly && instance?.getEditor().isDirty()) {
+      if (
+        !readOnly &&
+        instance &&
+        (instance.getEditor().isDirty() ||
+          instance.getEditor().getChangeVersion() !== savedVersion.current)
+      ) {
+        dirtyRef.current = true
         setDirty(true)
         setSaved(false)
         callbacks.current.onDirty(true)
@@ -108,6 +139,7 @@ export function OfficeEditor({
     return () => {
       cancelled = true
       clearInterval(timer)
+      unsubscribe?.()
       onlyofficeEventbus.off(ONLYOFFICE_EVENT_KEYS.DOCUMENT_READY, onReady)
       instance?.destroy()
       slot.remove()
@@ -116,41 +148,91 @@ export function OfficeEditor({
     }
   }, [path, readOnly])
 
-  async function save() {
-    if (readOnly || !manager.current || !ready || saving) return
+  async function save(automatic = false) {
+    const instance = manager.current
+    if (readOnly || !instance || !ready || savingRef.current || workspaceBusy)
+      return
+    if (
+      automatic &&
+      !dirtyRef.current &&
+      !instance.getEditor().isDirty() &&
+      instance.getEditor().getChangeVersion() === savedVersion.current
+    )
+      return
+    savingRef.current = true
     setSaving(true)
+    setAutoSaving(automatic)
     callbacks.current.onBusy(true)
     setError("")
     try {
-      const exported = await manager.current.exportAsBlob()
-      if (exported.isOriginalFileFallback)
-        throw new Error(
-          "Редактор не смог экспортировать правки. Сохранение отменено."
-        )
-      const encoded = base64Bytes(
-        new Uint8Array(await exported.blob.arrayBuffer())
-      )
+      if (!pendingSave.current) {
+        const version = instance.getEditor().getChangeVersion()
+        const exported = await instance.exportAsBlob()
+        if (exported.isOriginalFileFallback)
+          throw new Error(
+            "Редактор не смог экспортировать правки. Сохранение отменено."
+          )
+        pendingSave.current = {
+          content: base64Bytes(
+            new Uint8Array(await exported.blob.arrayBuffer())
+          ),
+          revision: revision.current,
+          version
+        }
+      }
+      const snapshot = pendingSave.current
       const result = await writeFile(
         api,
         project,
         path,
-        encoded,
-        revision.current
+        snapshot.content,
+        snapshot.revision
       )
+      if (manager.current !== instance) return
       revision.current = result.revision
-      onSaved(encoded, result.revision)
-      setDirty(false)
-      callbacks.current.onDirty(false)
-      setSaved(true)
+      pendingSave.current = undefined
+      savedVersion.current = snapshot.version
+      const changed =
+        instance.getEditor().getChangeVersion() !== snapshot.version ||
+        instance.getEditor().isDirty()
+      dirtyRef.current = changed
+      onSaved(snapshot.content, result.revision)
+      setDirty(changed)
+      callbacks.current.onDirty(changed)
+      setSaved(!changed)
+      setAutoError(false)
     } catch (error) {
+      // Keep an uncertain write's exact bytes/revision for the OceanApi journal retry.
+      if (
+        error instanceof ApiError &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        error.problem.code !== "RecoveryRequired"
+      )
+        pendingSave.current = undefined
+      if (manager.current !== instance) return
+      setAutoError(automatic)
       setError(errorMessage(error))
+      dirtyRef.current = true
       setDirty(true)
       callbacks.current.onDirty(true)
     } finally {
+      savingRef.current = false
       setSaving(false)
+      setAutoSaving(false)
       callbacks.current.onBusy(false)
     }
   }
+
+  useEffect(() => {
+    saveAction.current = save
+  })
+  useEffect(() => {
+    const timer = setInterval(() => {
+      void saveAction.current(true)
+    }, 15000)
+    return () => clearInterval(timer)
+  }, [])
 
   return (
     <section className="ocean-office">
@@ -176,18 +258,22 @@ export function OfficeEditor({
               ? "Загружаем ONLYOFFICE…"
               : readOnly
                 ? "Только просмотр"
-                : saved
-                  ? "Сохранено в проект"
-                  : dirty
-                    ? "Есть несохранённые правки"
-                    : "ONLYOFFICE"}
+                : autoSaving
+                  ? "Автосохранение…"
+                  : saved
+                    ? "Сохранено в проект"
+                    : dirty
+                      ? autoError
+                        ? "Автосохранение не удалось · правки в редакторе"
+                        : "Есть несохранённые правки · автосохранение каждые 15 с"
+                      : "ONLYOFFICE"}
           </small>
         </div>
         {!readOnly && (
           <Button
             size="sm"
             className="ocean-primary"
-            disabled={!ready || saving}
+            disabled={!ready || saving || workspaceBusy}
             onClick={() => void save()}
             aria-label={saving ? "Сохраняем…" : "Сохранить в проект"}
           >
@@ -216,14 +302,15 @@ export function OfficeEditor({
         </Button>
       </header>
       {error && (
-        <p role="alert" className="ocean-error">
+        <p role={autoError ? "status" : "alert"} className="ocean-error">
+          {autoError && "Не удалось сохранить автоматически. "}
           {error} При конфликте скачайте правки и заново откройте файл из
           проекта.
         </p>
       )}
       <div className="ocean-office-viewport" aria-busy={saving}>
         <div className="ocean-office-host onlyoffice-container" ref={host} />
-        {saving && <div className="ocean-office-saving" />}
+        {saving && !autoSaving && <div className="ocean-office-saving" />}
       </div>
     </section>
   )
