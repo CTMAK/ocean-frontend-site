@@ -1504,6 +1504,66 @@
   font-size: 12px;
   cursor: pointer;
 }
+.ocean-settings-title,
+.ocean-settings-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ocean-dialog {
+  width: calc(100vw - 24px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.ocean-settings-hint,
+.ocean-account-link {
+  overflow-wrap: anywhere;
+}
+.ocean-settings-tabs {
+  display: flex;
+  gap: 16px;
+  border-bottom: 1px solid var(--ocean-line);
+}
+.ocean-settings-tabs button {
+  padding: 8px 0;
+  border-bottom: 2px solid transparent;
+  color: var(--ocean-muted);
+}
+.ocean-settings-tabs button[aria-selected="true"] {
+  color: var(--ocean-ink);
+  border-color: var(--ocean-blue);
+}
+.ocean-settings-hint {
+  color: var(--ocean-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.ocean-account-settings {
+  display: grid;
+  gap: 12px;
+}
+.ocean-account-settings form {
+  display: grid;
+  gap: 8px;
+}
+.ocean-account-settings input {
+  padding: 8px;
+  border: 1px solid var(--ocean-line);
+  border-radius: 4px;
+  background: var(--ocean-sidebar);
+}
+.ocean-account-link {
+  color: var(--ocean-blue);
+  text-decoration: underline;
+}
+.ocean-device-code {
+  display: grid;
+  gap: 4px;
+}
+.ocean-device-code code {
+  font-size: 22px;
+  letter-spacing: 0.06em;
+}
 .ocean-primary,
 .ocean-classic .ocean-primary,
 .ocean-login-card input,

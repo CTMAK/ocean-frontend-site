@@ -815,6 +815,7 @@ export function ProjectFiles({
         onVisible={setChat}
         onFiles={refreshVisible}
         requestedSession={sessionRequest}
+        availableSessions={projectSessions.sessions}
         onSessionsChanged={projectSessions.refresh}
       />
       {search && (

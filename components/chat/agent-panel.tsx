@@ -11,6 +11,7 @@ import {
   getSession,
   launchSession,
   lifecycle,
+  listProjectSessions,
   listSessions,
   type Agent,
   type Session
@@ -49,6 +50,7 @@ export function AgentPanel({
   onVisible,
   onFiles,
   requestedSession,
+  availableSessions,
   onSessionsChanged
 }: {
   api: OceanApi
@@ -61,6 +63,7 @@ export function AgentPanel({
   onVisible: (value: boolean) => void
   onFiles: () => void
   requestedSession?: { session: Session }
+  availableSessions: Session[]
   onSessionsChanged: () => Promise<void>
 }) {
   const [sessions, setSessions] = useState<Session[]>([])
@@ -162,7 +165,7 @@ export function AgentPanel({
   }, [requestedSession, directory, busy, open])
 
   const start = useCallback(
-    async (agent: Agent) => {
+    async (agent: Agent, showChat = true, propagateError = false) => {
       if (busy) return
       const selectedScope = directory
       setBusy(true)
@@ -179,12 +182,14 @@ export function AgentPanel({
           running || (await launchSession(api, project, directory, agent))
         if (mounted.current && scope.current === selectedScope) {
           setSession(next)
-          onVisible(true)
+          if (showChat) onVisible(true)
         }
         await refresh()
         await onSessionsChanged()
+        return next
       } catch (error) {
         if (mounted.current) setError(errorMessage(error))
+        if (propagateError) throw error
       } finally {
         if (mounted.current) setBusy(false)
       }
@@ -330,7 +335,14 @@ export function AgentPanel({
                   ? "Откройте сессию из истории папки."
                   : "Запустите чат в выбранной папке или откройте сессию из истории."}
               </p>
-              {canLaunch && <AgentChoices busy={busy} onStart={start} />}
+              {canLaunch && (
+                <AgentChoices
+                  busy={busy}
+                  onStart={async agent => {
+                    await start(agent)
+                  }}
+                />
+              )}
             </div>
           )}
         </aside>
@@ -340,6 +352,22 @@ export function AgentPanel({
           key={settings}
           api={api}
           agent={settings}
+          accountSession={availableSessions.find(
+            item =>
+              item.agent_type === settings &&
+              item.harness_version === "chat-v1" &&
+              item.status === "Running"
+          )}
+          startSession={async agent => {
+            const items = await listProjectSessions(api, project)
+            const running = items.find(
+              item =>
+                item.agent_type === agent &&
+                item.harness_version === "chat-v1" &&
+                item.status === "Running"
+            )
+            return running || start(agent, false, true)
+          }}
           close={() => setSettings(undefined)}
         />
       )}
