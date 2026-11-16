@@ -95,3 +95,7 @@ body,
     @apply bg-background text-foreground;
   }
 }
+
+.ocean-local-sync-dialog p { font-size: 0.875rem; line-height: 1.55; }
+.ocean-sync-marker { overflow-wrap: anywhere; color: hsl(var(--muted-foreground)); }
+@media (max-width: 700px) { .ocean-sync-label { display: none; } }

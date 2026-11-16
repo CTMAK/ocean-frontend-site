@@ -60,6 +60,7 @@ import { FileSearch } from "./file-search"
 import { ShareProject } from "./share-project"
 import { draftKey, loadDraft, storeDraft } from "@/lib/ocean/drafts"
 import { useTreeUpload } from "./use-tree-upload"
+import { LocalSyncControl } from "./local-sync-control"
 import {
   fileSource,
   onFileChange,
@@ -1160,6 +1161,7 @@ export function ProjectFiles({
             </span>
           </div>
           <div className="ocean-editor-actions">
+            <LocalSyncControl api={api} userId={userId} project={project} />
             {!full && headerActions}
             {saved && <span role="status">Сохранено</span>}
             {!fileReadOnly && file?.text != null && (
