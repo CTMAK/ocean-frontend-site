@@ -7,7 +7,7 @@ Frontend. Выкладка согласована пользователем: о
 Frontend. Node и Caddy не перезапускались. Production URL Backend остаётся
 HTTPS через Caddy; маршрутизация не менялась.
 
-Версии приложения: Storage `e3695ab`, Backend `daaf84d`, Frontend `bb56b583`.
+Версии первоначальной выкладки: Storage `e3695ab`, Backend `daaf84d`, Frontend `bb56b583`.
 Frontend current: `/opt/ocean-frontend/releases/20261116-bb56b583`.
 Предыдущий release `20261116-b207bf04` сохранён.
 
@@ -88,3 +88,6 @@ production Frontend→Backend→Storage вызовы, отдельный про�
 snapshot идемпотентно и связано с cursor; анонимный запрос feed получает 401.
 Public Frontend и Backend readiness вернули 200. Backup PG/Storage metadata
 сохранены с правами 0600. Rollback API/UI не добавлялся.
+
+Последующее обновление формата маркера: Frontend `4cb1d1be`;
+[формат, проверки локалей и статус выкладки](local-folder-sync.md#выкладка-локального-формата-даты-и-времени--16112026).
