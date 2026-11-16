@@ -6,6 +6,9 @@ export const agents = {
   opencode: "OpenCode"
 } as const
 export type Agent = keyof typeof agents
+export type SessionMode = "chat" | "terminal"
+export const modeOf = (session: Session): SessionMode =>
+  session.harness_version === "terminal-v1" ? "terminal" : "chat"
 export type Session = {
   id: string
   project_id: string
@@ -55,7 +58,8 @@ export async function launchSession(
   api: OceanApi,
   project: string,
   path: string,
-  agent: Agent
+  agent: Agent,
+  mode: SessionMode = "chat"
 ) {
   const result = await api.mutate<{ session_id: string }>(
     "POST",
@@ -66,7 +70,7 @@ export async function launchSession(
         .slice(0, 200)
         .join(""),
       agent_type: agent,
-      interface: "chat"
+      interface: mode
     }
   )
   return getSession(api, result.session_id)

@@ -2,18 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Paperclip, Send, Square } from "lucide-react"
-import { createPortal } from "react-dom"
+import { SessionHeaderControls } from "./session-header-controls"
 import { Button } from "@/components/ui/button"
 import { ChoiceMenu } from "@/components/ui/choice-menu"
 import { errorMessage, type OceanApi } from "@/lib/ocean/api"
 import { base64Bytes } from "@/lib/ocean/projects"
 import { chatItems, type Attachment } from "@/lib/ocean/chat"
-import {
-  agents,
-  lifecycle,
-  sessionUrl,
-  type Session
-} from "@/lib/ocean/sessions"
+import { agents, sessionUrl, type Session } from "@/lib/ocean/sessions"
 import { useChat } from "./use-chat"
 import { QuestionCard } from "./question-card"
 
@@ -57,7 +52,6 @@ export function Conversation({
   )
   const [error, setError] = useState("")
   const [sending, setSending] = useState(false)
-  const [stopping, setStopping] = useState(false)
   const [controlBusy, setControlBusy] = useState(false)
   const [acceptedTurn, setAcceptedTurn] = useState<string>()
   const pending = useRef<{ fingerprint: string; id: string }>(null)
@@ -228,53 +222,22 @@ export function Conversation({
                   : live
                     ? "Готов"
                     : connection
-  const canStop = ["Running", "Exited", "RecoveryRequired"].includes(
-    state.status
-  )
   return (
     <>
-      {headerActions &&
-        createPortal(
-          <>
-            <span
-              className="ocean-session-status"
-              role="status"
-              title={[session.scope || "Корень проекта", currentModel]
-                .filter(Boolean)
-                .join(" · ")}
-            >
-              {statusLabel}
-            </span>
-            {!readOnly && (canStop || state.status === "Stopping") && (
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label="Завершить сессию"
-                disabled={stopping || !canStop}
-                onClick={async () => {
-                  if (!confirm("Завершить сессию агента? История сохранится."))
-                    return
-                  setStopping(true)
-                  setError("")
-                  try {
-                    const next = await lifecycle(api, session, "stop")
-                    onSession(next)
-                    onFilesRef.current()
-                  } catch (error) {
-                    setError(errorMessage(error))
-                  } finally {
-                    setStopping(false)
-                  }
-                }}
-              >
-                {stopping || state.status === "Stopping"
-                  ? "Завершаем…"
-                  : "Завершить"}
-              </Button>
-            )}
-          </>,
-          headerActions
-        )}
+      <SessionHeaderControls
+        api={api}
+        session={session}
+        target={headerActions}
+        status={state.status}
+        label={statusLabel}
+        readOnly={readOnly}
+        title={[session.scope || "Корень проекта", currentModel]
+          .filter(Boolean)
+          .join(" · ")}
+        onSession={onSession}
+        onFiles={onFiles}
+        onError={setError}
+      />
       <div
         className="ocean-chat-feed"
         ref={feed}

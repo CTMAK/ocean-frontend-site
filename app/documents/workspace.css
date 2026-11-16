@@ -660,6 +660,51 @@
   color: var(--ocean-muted);
   font-size: 11px;
 }
+.ocean-session-mode {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: var(--ocean-sidebar);
+  border-bottom: 1px solid var(--ocean-line);
+}
+.ocean-session-mode button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--ocean-muted);
+}
+.ocean-session-mode button[aria-pressed="true"] {
+  color: var(--ocean-ink);
+  background: var(--ocean-canvas);
+  border-color: var(--ocean-line);
+}
+.ocean-terminal-host {
+  flex: 1;
+  min-height: 240px;
+  min-width: 0;
+  padding: 8px;
+  background: #171717;
+  overflow: hidden;
+}
+.ocean-terminal-host[hidden] {
+  display: none;
+}
+.ocean-terminal-actions {
+  display: flex;
+  gap: 6px;
+  border-top: 1px solid var(--ocean-line);
+}
+.ocean-terminal-note {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--ocean-muted);
+}
 .ocean-login-card {
   border: 0;
   box-shadow: none;

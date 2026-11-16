@@ -9,6 +9,7 @@ export default defineConfig([
     ".next/**",
     "vendor/**",
     "public/packages/**",
+    "public/terminal-assets/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

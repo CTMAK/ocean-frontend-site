@@ -1,5 +1,5 @@
 import { AgentIcon } from "@/components/brand/agent-icon"
-import { agents, type Session } from "@/lib/ocean/sessions"
+import { agents, modeOf, type Session } from "@/lib/ocean/sessions"
 
 const states: Record<string, { label: string; tone: string }> = {
   Launching: { label: "сессия запускается", tone: "pending" },
@@ -23,7 +23,7 @@ export function FolderSessions({
   const matches = sessions.filter(
     session =>
       session.scope === path &&
-      session.harness_version === "chat-v1" &&
+      ["chat-v1", "terminal-v1"].includes(session.harness_version) &&
       session.agent_type in agents &&
       states[session.status]
   )
@@ -35,7 +35,7 @@ export function FolderSessions({
           stale || session.observation_fresh === false
             ? { label: "нет свежих данных о сессии", tone: "unknown" }
             : states[session.status]
-        const label = `${agents[session.agent_type]} · ${state.label} · ${session.title}`
+        const label = `${agents[session.agent_type]} · ${modeOf(session) === "chat" ? "чат" : "терминал"} · ${state.label} · ${session.title}`
         return (
           <button
             key={session.id}

@@ -38,7 +38,7 @@ server.on("upgrade", (req, socket, head) => {
   } catch {}
   if (
     !sameOrigin ||
-    !/^\/ocean-api\/sessions\/[a-f0-9-]{36}\/chat$/.test(path)
+    !/^\/ocean-api\/sessions\/[a-f0-9-]{36}\/(chat|terminal)$/.test(path)
   ) {
     socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n")
     return

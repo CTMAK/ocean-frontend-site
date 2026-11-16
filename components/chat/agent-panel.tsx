@@ -13,11 +13,15 @@ import {
   lifecycle,
   listProjectSessions,
   listSessions,
+  modeOf,
   type Agent,
-  type Session
+  type Session,
+  type SessionMode
 } from "@/lib/ocean/sessions"
 import { AgentSettings } from "./agent-settings"
 import { Conversation } from "./conversation"
+import { TerminalConsole } from "./terminal-console"
+import { SessionModeSwitch } from "./session-mode-switch"
 
 function AgentChoices({
   busy,
@@ -68,13 +72,20 @@ export function AgentPanel({
 }) {
   const [sessions, setSessions] = useState<Session[]>([])
   const [session, setSession] = useState<Session>()
+  const [mode, setMode] = useState<SessionMode>("chat")
   const [settings, setSettings] = useState<Agent>()
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const [headerActions, setHeaderActions] = useState<HTMLDivElement | null>(
     null
   )
-  const canLaunch = chatAllowed && !readOnly
+  const modeConflict = sessions.find(
+    item =>
+      ["chat-v1", "terminal-v1"].includes(item.harness_version) &&
+      modeOf(item) !== mode &&
+      ["Launching", "Running", "Stopping"].includes(item.status)
+  )
+  const canLaunch = chatAllowed && !readOnly && !modeConflict
   const request = useRef(0)
   const invalidate = useCallback(() => {
     request.current++
@@ -133,6 +144,7 @@ export function AgentPanel({
         )
           current = await lifecycle(api, current, "resume")
         if (mounted.current && scope.current === selectedScope) {
+          setMode(modeOf(current))
           setSession(current)
           onVisible(true)
         }
@@ -168,7 +180,12 @@ export function AgentPanel({
   }, [requestedSession, directory, busy, open])
 
   const start = useCallback(
-    async (agent: Agent, showChat = true, propagateError = false) => {
+    async (
+      agent: Agent,
+      showChat = true,
+      propagateError = false,
+      selectedMode = mode
+    ) => {
       if (busy) return
       const selectedScope = directory
       setBusy(true)
@@ -179,12 +196,14 @@ export function AgentPanel({
           item =>
             item.status === "Running" &&
             item.agent_type === agent &&
-            item.harness_version === "chat-v1"
+            modeOf(item) === selectedMode
         )
         const next =
-          running || (await launchSession(api, project, directory, agent))
+          running ||
+          (await launchSession(api, project, directory, agent, selectedMode))
         if (mounted.current && scope.current === selectedScope) {
           setSession(next)
+          if (showChat) setMode(selectedMode)
           if (showChat) onVisible(true)
         }
         await refresh()
@@ -197,10 +216,13 @@ export function AgentPanel({
         if (mounted.current) setBusy(false)
       }
     },
-    [api, busy, directory, onVisible, project, refresh, onSessionsChanged]
+    [api, busy, directory, onVisible, project, refresh, onSessionsChanged, mode]
   )
 
-  const active = session?.scope === directory ? session : undefined
+  const active =
+    session?.scope === directory && modeOf(session) === mode
+      ? session
+      : undefined
   const running = sessions.some(
     item => item.status === "Running" && item.scope === directory
   )
@@ -226,11 +248,29 @@ export function AgentPanel({
                 {directory || "Корень проекта"}
               </span>
             </div>
-            {canLaunch && (
+            {chatAllowed && (
+              <SessionModeSwitch
+                mode={mode}
+                onChange={setMode}
+                disabled={busy}
+              />
+            )}
+            {modeConflict && (
+              <p className="ocean-settings-hint">
+                В директории уже работает{" "}
+                {modeOf(modeConflict) === "chat" ? "чат" : "терминал"}.
+                Переключите вид, чтобы открыть его. Для нового режима завершите
+                текущую сессию.
+              </p>
+            )}
+            {chatAllowed && !readOnly && (
               <div className="ocean-agent-buttons">
                 {(Object.keys(agents) as Agent[]).map(agent => (
                   <div key={agent}>
-                    <button disabled={busy} onClick={() => void start(agent)}>
+                    <button
+                      disabled={busy || Boolean(modeConflict)}
+                      onClick={() => void start(agent)}
+                    >
                       <AgentIcon agent={agent} />
                       {agents[agent]}
                     </button>
@@ -247,12 +287,16 @@ export function AgentPanel({
             <h3>Сессии этой директории</h3>
             {!chatAllowed && (
               <p className="ocean-session-note">
-                Чат доступен владельцу проекта.
+                Агенты доступны владельцу проекта.
               </p>
             )}
             <div className="ocean-session-list">
               {sessions
-                .filter(item => item.harness_version === "chat-v1")
+                .filter(
+                  item =>
+                    ["chat-v1", "terminal-v1"].includes(item.harness_version) &&
+                    modeOf(item) === mode
+                )
                 .map(item => (
                   <button
                     key={item.id}
@@ -286,8 +330,16 @@ export function AgentPanel({
                     </span>
                   </button>
                 ))}
-              {!sessions.some(item => item.harness_version === "chat-v1") && (
-                <p>Здесь ещё нет чатов</p>
+              {!sessions.some(
+                item =>
+                  ["chat-v1", "terminal-v1"].includes(item.harness_version) &&
+                  modeOf(item) === mode
+              ) && (
+                <p>
+                  {mode === "chat"
+                    ? "Здесь ещё нет чатов"
+                    : "Здесь ещё нет терминальных сессий"}
+                </p>
               )}
             </div>
             {busy && <p role="status">Подготавливаем сессию…</p>}
@@ -301,10 +353,15 @@ export function AgentPanel({
         )}
       {chatAllowed && visible && (
         <aside className="ocean-chat-panel" aria-label="Чат агента">
+          <SessionModeSwitch mode={mode} onChange={setMode} disabled={busy} />
           <header>
             <strong>
               {active && <AgentIcon agent={active.agent_type} />}
-              {active ? agents[active.agent_type] : "Чат проекта"}
+              {active
+                ? agents[active.agent_type]
+                : mode === "chat"
+                  ? "Чат проекта"
+                  : "Терминал проекта"}
             </strong>
             <div
               className="ocean-session-header-actions"
@@ -320,7 +377,20 @@ export function AgentPanel({
               <X size={17} />
             </Button>
           </header>
-          {active ? (
+          {active && mode === "terminal" ? (
+            <TerminalConsole
+              key={active.id + ":" + active.epoch}
+              api={api}
+              session={active}
+              headerActions={headerActions}
+              onFiles={onFiles}
+              onSession={value => {
+                setSession(value)
+                void refresh()
+                void onSessionsChanged()
+              }}
+            />
+          ) : active ? (
             <Conversation
               key={active.id + ":" + active.epoch}
               api={api}
@@ -341,7 +411,9 @@ export function AgentPanel({
               <p>
                 {readOnly
                   ? "Откройте сессию из истории папки."
-                  : "Запустите чат в выбранной папке или откройте сессию из истории."}
+                  : mode === "chat"
+                    ? "Запустите чат в выбранной папке или откройте сессию из истории."
+                    : "Запустите новую терминальную сессию в выбранной директории или откройте работающую из истории."}
               </p>
               {canLaunch && (
                 <AgentChoices
@@ -374,7 +446,7 @@ export function AgentPanel({
                 item.harness_version === "chat-v1" &&
                 item.status === "Running"
             )
-            return running || start(agent, false, true)
+            return running || start(agent, false, true, "chat")
           }}
           close={() => setSettings(undefined)}
         />

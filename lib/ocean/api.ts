@@ -58,6 +58,19 @@ export class OceanApi {
     return socket
   }
 
+  terminalSocket(id: string, offset: number) {
+    const url = new URL(
+      "/ocean-api/sessions/" + encodeURIComponent(id) + "/terminal",
+      location.origin
+    )
+    url.protocol = location.protocol === "https:" ? "wss:" : "ws:"
+    const socket = new WebSocket(url)
+    socket.addEventListener("open", () =>
+      socket.send(JSON.stringify({ type: "auth", token: this.token, offset }))
+    )
+    return socket
+  }
+
   async request<T>(
     path: string,
     { method = "GET", body, key, signal, binary }: RequestOptions = {}
