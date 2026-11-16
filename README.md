@@ -50,6 +50,5 @@ npm run typecheck
 npm run build
 ```
 
-
 Новая политика редактора: [автосохранение и приоритет версий](docs/editor-autosave.md).
-[Синхронизация с папкой компьютера и файл времени](docs/local-folder-sync.md).
+[Единый журнал файлов, синхронизация с компьютером и файл времени](docs/local-folder-sync.md).

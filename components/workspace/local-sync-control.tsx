@@ -83,18 +83,18 @@ export function LocalSyncControl({
         const value = await loadSync(key)
         if (!value || cancelled) return
         record.current = value
+        const permission = await value.directory.queryPermission({
+          mode: "readwrite"
+        })
+        if (cancelled) return
         setState({
           folder: value.directory.name,
           working: false,
           enabled: false,
-          marker: value.marker
+          marker: value.marker,
+          permissionRequired: permission !== "granted"
         })
-        if (
-          value.enabled &&
-          (await value.directory.queryPermission({ mode: "readwrite" })) ===
-            "granted" &&
-          !cancelled
-        )
+        if (value.enabled && permission === "granted" && !cancelled)
           await activate(value)
       } catch (error) {
         if (!cancelled)
@@ -207,8 +207,8 @@ export function LocalSyncControl({
             серверной версии.
           </p>
           <p>
-            Удаления пока не переносятся. Локальные копии удалённых с сервера
-            файлов сохраняются и не загружаются обратно автоматически.
+            Удаление файла или папки в Ocean удаляет и его копию на компьютере.
+            Удалённый только на компьютере файл будет загружен из Ocean заново.
           </p>
           {!supported ? (
             <p role="status">
@@ -222,9 +222,35 @@ export function LocalSyncControl({
                   <strong>{state.folder}</strong> ·{" "}
                   {state.enabled
                     ? state.working
-                      ? "Проверяем изменения…"
+                      ? state.phase || "Проверяем изменения…"
                       : "Синхронизация включена"
-                    : "Пауза"}
+                    : state.permissionRequired
+                      ? "Нужно разрешение браузера"
+                      : "Пауза"}
+                </p>
+              )}
+              {state.working && state.total !== undefined && (
+                <p role="status">
+                  {state.completed ?? 0} / {state.total}
+                  {state.path ? " · " + state.path : ""}
+                </p>
+              )}
+              {state.permissionRequired && (
+                <p>
+                  Нажмите «Разрешить доступ». Если браузер предлагает «Разрешать
+                  при каждом посещении», выберите этот вариант для
+                  автоматического возобновления. Разрешение контролирует
+                  браузер.
+                </p>
+              )}
+              {state.lastSuccess && (
+                <p>
+                  Проверено:{" "}
+                  {new Date(state.lastSuccess).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit"
+                  })}
                 </p>
               )}
               {state.marker && (
@@ -246,7 +272,11 @@ export function LocalSyncControl({
                     onClick={() => void (state.enabled ? pause() : resume())}
                   >
                     {state.enabled ? <Pause size={16} /> : <Play size={16} />}{" "}
-                    {state.enabled ? "Приостановить" : "Возобновить"}
+                    {state.enabled
+                      ? "Приостановить"
+                      : state.permissionRequired
+                        ? "Разрешить доступ"
+                        : "Возобновить"}
                   </Button>
                 )}
               </div>

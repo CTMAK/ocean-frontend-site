@@ -9,9 +9,12 @@ import {
   readFile,
   sharedRoot,
   writeFile,
-  type Project
+  type Project,
+  type FileManifest
 } from "./projects"
+import { projectFeed, type FeedState } from "./file-feed"
 import {
+  fileSource,
   frontendBusy,
   onFileChange,
   publishFile,
@@ -29,6 +32,9 @@ export type SyncRecord = {
   directories: string[]
   marker?: string
   enabled: boolean
+  serverVersions?: Record<string, string>
+  localVersions?: Record<string, string>
+  cursor?: number
 }
 export type SyncStatus = {
   folder: string
@@ -36,6 +42,12 @@ export type SyncStatus = {
   enabled: boolean
   error?: string
   marker?: string
+  phase?: string
+  path?: string
+  completed?: number
+  total?: number
+  lastSuccess?: number
+  permissionRequired?: boolean
 }
 const markerPattern =
   /^Saved \d{2}꞉\d{2} │ \d{4}\.\d{2}\.\d{2}(?: \(Ocean\d*\))?\.txt$/u
@@ -110,6 +122,35 @@ export class LocalSync {
   private markerTimer?: ReturnType<typeof setTimeout>
   private timer?: ReturnType<typeof setInterval>
   private unsubscribe?: () => void
+  private unsubscribeFeed?: () => void
+  private feed: FeedState = {}
+  private feedReady = Promise.resolve()
+  private releaseFeed?: () => void
+  private progress: Partial<SyncStatus> = {}
+  private lastSuccess?: number
+  private abort = new AbortController()
+  private localVersion(file: File) {
+    return `${file.size}:${file.lastModified}`
+  }
+  private setVersion(
+    kind: "serverVersions" | "localVersions",
+    path: string,
+    value: string
+  ) {
+    const versions = (this.record[kind] ??= {})
+    Object.defineProperty(versions, path, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true
+    })
+  }
+  private version(kind: "serverVersions" | "localVersions", path: string) {
+    const versions = this.record[kind]
+    return versions && Object.hasOwn(versions, path)
+      ? versions[path]
+      : undefined
+  }
   private changed = false
   private serial = 0
   private versions = new Map<string, number>()
@@ -146,6 +187,8 @@ export class LocalSync {
     if (error) this.lastError = error
     if (!this.stopped)
       this.status({
+        ...this.progress,
+        lastSuccess: this.lastSuccess,
         folder: this.record.directory.name,
         working: this.scanning,
         enabled: true,
@@ -170,7 +213,21 @@ export class LocalSync {
     let directory = this.record.directory as FileSystemDirectoryHandle
     if (path)
       for (const part of safeParts(path))
-        directory = await directory.getDirectoryHandle(part, { create })
+        try {
+          directory = await directory.getDirectoryHandle(part, { create })
+        } catch (error) {
+          if (
+            !create ||
+            !(
+              error instanceof DOMException &&
+              error.name === "TypeMismatchError"
+            )
+          )
+            throw error
+          await directory.removeEntry(part)
+          directory = await directory.getDirectoryHandle(part, { create: true })
+          this.scheduleMarker()
+        }
     return directory
   }
   private async localFile(path: string) {
@@ -179,7 +236,10 @@ export class LocalSync {
       const dir = await this.directory(parent(path), false)
       return await (await dir.getFileHandle(path.split("/").at(-1)!)).getFile()
     } catch (error) {
-      if (error instanceof DOMException && error.name === "NotFoundError")
+      if (
+        error instanceof DOMException &&
+        ["NotFoundError", "TypeMismatchError"].includes(error.name)
+      )
         return undefined
       throw error
     }
@@ -224,9 +284,18 @@ export class LocalSync {
   private async copy(file: FileChange) {
     const path = this.relative(file.path)
     const dir = await this.directory(parent(path), true)
-    const handle = await dir.getFileHandle(safeParts(path).at(-1)!, {
-      create: true
-    })
+    const name = safeParts(path).at(-1)!
+    let handle: FileSystemFileHandle
+    try {
+      handle = await dir.getFileHandle(name, { create: true })
+    } catch (error) {
+      if (
+        !(error instanceof DOMException && error.name === "TypeMismatchError")
+      )
+        throw error
+      await dir.removeEntry(name, { recursive: true })
+      handle = await dir.getFileHandle(name, { create: true })
+    }
     const writer = await handle.createWritable()
     try {
       await writer.write(fileBytes(file.content))
@@ -236,10 +305,13 @@ export class LocalSync {
       throw error
     }
     this.setBase(path, file.revision)
+    const copied = await handle.getFile()
+    if ((await hash(copied)) === file.revision)
+      this.setVersion("localVersions", path, this.localVersion(copied))
     await this.persist()
     this.scheduleMarker()
   }
-  accept(file: FileChange) {
+  accept(file: FileChange, verify = true) {
     if (this.stopped || file.project !== this.project.id)
       return Promise.resolve()
     if (this.root && !file.path.startsWith(this.root + "/"))
@@ -250,25 +322,37 @@ export class LocalSync {
     return this.enqueue(async () => {
       if (this.versions.get(path) !== version) return
       // A save acknowledgement may arrive after the agent has already changed it again.
-      const meta = await fileRevision(this.api, this.project.id, file.path)
+      const meta = verify
+        ? await fileRevision(
+            this.api,
+            this.project.id,
+            file.path,
+            this.abort.signal
+          )
+        : { revision: file.revision }
       if (this.stopped || this.versions.get(path) !== version) return
       const current =
         meta.revision === file.revision
           ? file
           : {
-              ...(await readFile(this.api, this.project.id, file.path)),
+              ...(await readFile(
+                this.api,
+                this.project.id,
+                file.path,
+                this.abort.signal
+              )),
               project: this.project.id,
               path: file.path,
               source: "server" as const
             }
       const local = await this.localFile(path)
       if (
-        current.source === "folder" &&
+        current.source !== "server" &&
         local &&
         this.base(path) === current.revision
       ) {
         publishFile(this.api, current)
-        return // New local keystrokes after this upload must reach the next scan.
+        return // A repeated own save cannot overwrite local keystrokes made after its ACK.
       }
       if (
         this.base(path) !== current.revision ||
@@ -293,6 +377,17 @@ export class LocalSync {
         directories.add(this.relative(child.path))
         await this.serverTree(child.path, files, directories)
       }
+    }
+  }
+  private async removeLocal(path: string) {
+    safeParts(path)
+    try {
+      const directory = await this.directory(parent(path), false)
+      await directory.removeEntry(path.split("/").at(-1)!, { recursive: true })
+      this.scheduleMarker()
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "NotFoundError"))
+        throw error
     }
   }
   private async localTree(
@@ -337,50 +432,155 @@ export class LocalSync {
     })
     this.report()
     try {
+      this.progress = { phase: "Получаем изменения сервера…" }
+      this.report()
+      await this.feedReady
+      if (this.stopped) return
+      if (this.feed.error && !this.feed.unavailable) throw this.feed.error
+      const snapshot: FileManifest | undefined = this.feed.snapshot
       const paths: string[] = [],
         directories = new Set<string>()
-      await this.serverTree(this.root, paths, directories)
+      const versions = new Map<string, string>()
+      if (snapshot) {
+        for (const entry of snapshot.entries) {
+          if (this.root && !entry.path.startsWith(this.root + "/")) continue
+          if (!entry.path) continue
+          const path = this.relative(entry.path)
+          if (entry.kind === "file") {
+            paths.push(entry.path)
+            versions.set(path, entry.version)
+          } else directories.add(path)
+        }
+      } else await this.serverTree(this.root, paths, directories) // Rolling upgrade compatibility.
       if (this.stopped) return
       this.remotePaths = new Set(paths.map(path => this.relative(path)))
+      // Only previously mirrored paths may be removed. A local deletion never
+      // calls the Ocean delete API: existing server files are downloaded again.
+      const deleted = this.record.directories.filter(
+        path => !directories.has(path)
+      )
+      const removedFiles = Object.keys(this.record.files).filter(
+        path => !this.remotePaths.has(path)
+      )
+      for (const path of [
+        ...removedFiles,
+        ...deleted.sort((a, b) => b.length - a.length)
+      ]) {
+        if (this.stopped) return
+        if (this.remotePaths.has(path) || directories.has(path)) continue
+        await this.removeLocal(path)
+      }
       for (const path of directories) {
+        if (this.stopped) return
         await this.directory(path, true)
         if (!this.record.directories.includes(path)) {
           this.record.directories.push(path)
           this.scheduleMarker()
         }
       }
-      for (const full of paths) {
+      this.progress = {
+        phase: "Сверяем файлы…",
+        total: paths.length,
+        completed: 0
+      }
+      let index = 0,
+        completed = 0
+      const checkFile = async (full: string) => {
         if (this.stopped) return
         const path = this.relative(full),
           ticket = this.versions.get(path)
-        const meta = await fileRevision(this.api, this.project.id, full)
+        this.progress = { ...this.progress, path }
+        this.report()
+        const meta = snapshot
+          ? undefined
+          : await fileRevision(
+              this.api,
+              this.project.id,
+              full,
+              this.abort.signal
+            )
         const local = await this.localFile(path)
-        if (this.stopped || ticket !== this.versions.get(path)) continue
+        if (this.stopped || ticket !== this.versions.get(path)) return
         const baseline = this.base(path)
-        if (meta.revision !== baseline || !local) {
-          const file = await readFile(this.api, this.project.id, full)
-          if (ticket !== this.versions.get(path)) continue
-          await this.accept({
-            project: this.project.id,
-            path: full,
-            ...file,
-            source: "server"
-          })
-        } else if (local.size > 16 * 1024 * 1024) {
-          throw new Error("Файл больше 16 МБ: " + path)
-        } else if ((await hash(local)) !== baseline) {
-          if (frontendBusy(this.api, this.project.id, full)) continue
-          if (canEdit(this.project, full))
-            await this.upload(path, local, baseline)
-          else
-            await this.accept({
-              project: this.project.id,
-              path: full,
-              ...(await readFile(this.api, this.project.id, full)),
-              source: "server"
-            })
+        const serverChanged = snapshot
+          ? versions.get(path) !== this.version("serverVersions", path)
+          : meta!.revision !== baseline
+        let applied = false
+        if (serverChanged || !local || !baseline) {
+          const file = await readFile(
+            this.api,
+            this.project.id,
+            full,
+            this.abort.signal
+          )
+          if (ticket !== this.versions.get(path)) return
+          // A metadata event for our already acknowledged bytes is not a new
+          // server version. Local edits made after that save may upload normally.
+          if (file.revision !== baseline || !local) {
+            await this.accept(
+              {
+                project: this.project.id,
+                path: full,
+                ...file,
+                source: fileSource(
+                  this.api,
+                  this.project.id,
+                  full,
+                  file.revision
+                )
+              },
+              false
+            )
+            applied = true
+          }
         }
+        if (!applied && local && baseline) {
+          if (local.size > 16 * 1024 * 1024)
+            throw new Error("Файл больше 16 МБ: " + path)
+          if (
+            this.version("localVersions", path) !== this.localVersion(local)
+          ) {
+            if ((await hash(local)) !== baseline) {
+              if (frontendBusy(this.api, this.project.id, full)) return
+              if (canEdit(this.project, full))
+                await this.upload(path, local, baseline)
+              else
+                await this.accept(
+                  {
+                    project: this.project.id,
+                    path: full,
+                    ...(await readFile(
+                      this.api,
+                      this.project.id,
+                      full,
+                      this.abort.signal
+                    )),
+                    source: "server"
+                  },
+                  false
+                )
+            } else
+              this.setVersion("localVersions", path, this.localVersion(local))
+          }
+        }
+        if (versions.has(path))
+          this.setVersion("serverVersions", path, versions.get(path)!)
+        this.progress = { ...this.progress, completed: ++completed }
+        this.report()
       }
+      // Bound parallel reads, but await every worker even if one fails: pause
+      // and resume cannot overlap an old scan still writing to disk.
+      const workers = await Promise.allSettled(
+        Array.from({ length: Math.min(4, paths.length) }, async () => {
+          while (index < paths.length && !this.stopped)
+            await checkFile(paths[index++])
+        })
+      )
+      const failed = workers.find(result => result.status === "rejected")
+      if (failed?.status === "rejected") throw failed.reason
+      if (this.stopped) return
+      this.progress = { phase: "Проверяем папку компьютера…" }
+      this.report()
       const localFiles: string[] = [],
         localDirectories: string[] = []
       await this.localTree(
@@ -388,10 +588,6 @@ export class LocalSync {
         "",
         localFiles,
         localDirectories
-      )
-      // Known paths absent on the server are retained locally, never resurrected.
-      const deleted = this.record.directories.filter(
-        path => !directories.has(path)
       )
       for (const path of localDirectories) {
         if (this.stopped) return
@@ -429,7 +625,9 @@ export class LocalSync {
           if (local) await this.upload(path, local, null)
         }
       }
+      if (snapshot) this.record.cursor = snapshot.cursor
       await this.persist()
+      this.lastSuccess = Date.now()
       if (!this.record.marker) this.scheduleMarker()
     } catch (error) {
       this.scanning = false
@@ -441,6 +639,7 @@ export class LocalSync {
       this.completeScan = undefined
     }
     this.lastError = undefined
+    this.progress = {}
     this.report()
   }
   private async upload(path: string, local: File, revision: string | null) {
@@ -473,8 +672,11 @@ export class LocalSync {
         latest &&
         latest.size <= 16 * 1024 * 1024 &&
         (await hash(latest)) === result.revision
-      )
+      ) {
+        this.setVersion("localVersions", path, this.localVersion(latest))
+        await this.persist()
         this.scheduleMarker()
+      }
     } catch (error) {
       if (
         error instanceof ApiError &&
@@ -497,6 +699,19 @@ export class LocalSync {
     }
   }
   start() {
+    let ready!: () => void
+    this.feedReady = new Promise(resolve => {
+      ready = resolve
+      this.releaseFeed = resolve
+    })
+    this.unsubscribeFeed = projectFeed(this.api, this.project.id).subscribe(
+      state => {
+        const changed = state.snapshot?.cursor !== this.feed.snapshot?.cursor
+        this.feed = state
+        if (state.snapshot || state.error) ready()
+        if (changed) void this.scan()
+      }
+    )
     this.unsubscribe = onFileChange(this.api, file => {
       if (
         file.project === this.project.id &&
@@ -513,6 +728,9 @@ export class LocalSync {
     clearInterval(this.timer)
     clearTimeout(this.markerTimer)
     this.unsubscribe?.()
+    this.unsubscribeFeed?.()
+    this.releaseFeed?.()
+    this.abort.abort()
     await this.scanDone
     await this.queue.catch(() => {})
   }

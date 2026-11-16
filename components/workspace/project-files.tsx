@@ -60,6 +60,11 @@ import { FileSearch } from "./file-search"
 import { ShareProject } from "./share-project"
 import { draftKey, loadDraft, storeDraft } from "@/lib/ocean/drafts"
 import { useTreeUpload } from "./use-tree-upload"
+import {
+  projectFeed,
+  manifestChildren,
+  type FeedState
+} from "@/lib/ocean/file-feed"
 import { LocalSyncControl } from "./local-sync-control"
 import {
   fileSource,
@@ -140,6 +145,15 @@ export function ProjectFiles({
 }) {
   const id = project.id
   const root = sharedRoot(project)
+  const feed = useRef<FeedState>({})
+  const checkedVersion = useRef<string>(undefined)
+  useEffect(
+    () =>
+      projectFeed(api, id).subscribe(state => {
+        feed.current = state
+      }),
+    [api, id]
+  )
   const projectSessions = useProjectSessions(api, id, chatAllowed)
   const [sessionRequest, setSessionRequest] = useState<{ session: Session }>()
   const [folders, setFolders] = useState<Record<string, FolderState>>({})
@@ -289,7 +303,36 @@ export function ProjectFiles({
         return
       pending = true
       try {
-        const stat = await fileRevision(api, id, file!.path, controller.signal)
+        const manifest = feed.current.snapshot
+        const entry = manifest?.entries.find(entry => entry.path === file!.path)
+        if (manifest && (!entry || entry.kind !== "file")) {
+          if (
+            editorState.current.file?.path === file!.path &&
+            !editorState.current.saving
+          ) {
+            storeDraft(draftKey(userId, id, file!.path))
+            editorState.current = {
+              ...editorState.current,
+              file: undefined,
+              text: "",
+              dirty: false
+            }
+            setFile(undefined)
+            setText("")
+            setOfficeDirty(false)
+            onDirty(false)
+            setDraftNotice("Файл удалён из Ocean.")
+          }
+          return
+        }
+        if (
+          entry &&
+          checkedVersion.current === file!.path + ":" + entry.version
+        )
+          return
+        const stat = entry
+          ? { revision: null }
+          : await fileRevision(api, id, file!.path, controller.signal)
         if (
           controller.signal.aborted ||
           stat.revision === editorState.current.file?.revision
@@ -302,6 +345,7 @@ export function ProjectFiles({
           editorState.current.file?.path !== file!.path
         )
           return
+        if (entry) checkedVersion.current = file!.path + ":" + entry.version
         if (remote.revision === editorState.current.file?.revision) return
         publishFile(api, {
           project: id,
@@ -334,7 +378,7 @@ export function ProjectFiles({
       window.removeEventListener("focus", checkVisible)
       window.removeEventListener("online", checkVisible)
     }
-  }, [api, id, file])
+  }, [api, id, file, userId, onDirty])
 
   useEffect(() => {
     function openSearch(event: KeyboardEvent) {
@@ -372,14 +416,23 @@ export function ProjectFiles({
         const refreshTypes =
           !automatic ||
           Date.now() - (typeCheckedAt.current.get(folder) || 0) > 10000
-        const entries = await listDirectory(
-          api,
-          id,
-          folder,
-          controller.signal,
-          previous?.entries,
-          refreshTypes
-        )
+        const manifest = feed.current.snapshot
+        const next = manifest
+          ? manifestChildren(manifest.entries, folder)
+          : undefined
+        const entries = next
+          ? previous?.entries &&
+            JSON.stringify(previous.entries) === JSON.stringify(next)
+            ? previous.entries
+            : next
+          : await listDirectory(
+              api,
+              id,
+              folder,
+              controller.signal,
+              previous?.entries,
+              refreshTypes
+            )
         if (!controller.signal.aborted) {
           if (refreshTypes) typeCheckedAt.current.set(folder, Date.now())
           if (entries !== previous?.entries || previous?.error) {

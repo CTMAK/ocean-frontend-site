@@ -211,3 +211,49 @@ export function base64Bytes(bytes: Uint8Array) {
   }
   return btoa(chunks.join(""))
 }
+
+export type ManifestEntry = {
+  path: string
+  kind: "file" | "directory"
+  size: number
+  version: string
+}
+export type FileManifest = { cursor: number; entries: ManifestEntry[] }
+export type StorageChange = {
+  seq: number
+  action:
+    | "write"
+    | "mkdir"
+    | "remove"
+    | "rename"
+    | "chmod"
+    | "utimens"
+    | "reset"
+  path?: string
+  target?: string
+  revision?: string
+  version?: string
+  kind?: "file" | "directory"
+  size?: number
+}
+export type FileChanges = {
+  cursor: number
+  head: number
+  has_more: boolean
+  reset: boolean
+  changes: StorageChange[]
+}
+export const fileManifest = (api: OceanApi, id: string, signal?: AbortSignal) =>
+  api.request<FileManifest>(filesPath(id) + "/manifest", { signal })
+export const fileChanges = (
+  api: OceanApi,
+  id: string,
+  after: number,
+  signal?: AbortSignal
+) =>
+  api.request<FileChanges>(
+    filesPath(id) +
+      "/changes?" +
+      new URLSearchParams({ after: String(after), limit: "1000" }),
+    { signal }
+  )
