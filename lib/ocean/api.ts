@@ -26,7 +26,7 @@ export class ApiError extends Error {
 
 export function errorMessage(error: unknown) {
   if (error instanceof ApiError && error.problem.code === "RevisionConflict") {
-    return "Файл изменился на сервере. Ваши правки остались в редакторе."
+    return "Файл изменился на сервере."
   }
   if (error instanceof ApiError && error.problem.code === "DirectoryLocked")
     return "Папка занята агентом. Остановите сессию перед изменением файлов."

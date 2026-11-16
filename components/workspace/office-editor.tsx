@@ -26,6 +26,7 @@ export function OfficeEditor({
   onDownloadFile,
   onDirty,
   onBusy,
+  onConflict,
   onSaved
 }: {
   api: OceanApi
@@ -40,6 +41,7 @@ export function OfficeEditor({
   onDownloadFile: () => void
   onDirty: (value: boolean) => void
   onBusy: (value: boolean) => void
+  onConflict: () => Promise<string | undefined>
   onSaved: (content: string, revision: string) => void
 }) {
   const host = useRef<HTMLDivElement>(null)
@@ -57,6 +59,9 @@ export function OfficeEditor({
   const savingRef = useRef(false)
   const dirtyRef = useRef(!content)
   const savedVersion = useRef(0)
+  const autoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const requestAutoSave = useRef<(delay?: number) => void>(() => {})
+  const errorDelay = useRef(500)
   const pendingSave = useRef<{
     content: string
     revision: string
@@ -70,6 +75,9 @@ export function OfficeEditor({
   useEffect(() => {
     callbacks.current = { onDirty, onBusy }
   }, [onDirty, onBusy])
+  useEffect(() => {
+    revision.current = initialRevision
+  }, [initialRevision])
   useEffect(() => {
     let cancelled = false
     let instance: OnlyOfficeManager | undefined
@@ -114,6 +122,7 @@ export function OfficeEditor({
               setDirty(true)
               setSaved(false)
               callbacks.current.onDirty(true)
+              requestAutoSave.current()
             })
           dirtyRef.current = !readOnly && !bytes
           callbacks.current.onDirty(!readOnly && !bytes)
@@ -134,6 +143,7 @@ export function OfficeEditor({
         setDirty(true)
         setSaved(false)
         callbacks.current.onDirty(true)
+        if (!autoTimer.current && !savingRef.current) requestAutoSave.current()
       }
     }, 300)
     return () => {
@@ -164,6 +174,7 @@ export function OfficeEditor({
     setAutoSaving(automatic)
     callbacks.current.onBusy(true)
     setError("")
+    errorDelay.current = 500
     try {
       if (!pendingSave.current) {
         const version = instance.getEditor().getChangeVersion()
@@ -202,6 +213,7 @@ export function OfficeEditor({
       setSaved(!changed)
       setAutoError(false)
     } catch (error) {
+      errorDelay.current = 3000
       // Keep an uncertain write's exact bytes/revision for the OceanApi journal retry.
       if (
         error instanceof ApiError &&
@@ -211,6 +223,21 @@ export function OfficeEditor({
       )
         pendingSave.current = undefined
       if (manager.current !== instance) return
+      if (
+        error instanceof ApiError &&
+        error.problem.code === "RevisionConflict"
+      ) {
+        try {
+          const base = await onConflict()
+          if (!base) return // The server-priority version replaces this editor.
+          revision.current = base
+          errorDelay.current = 500
+          dirtyRef.current = true
+          return // A lower-priority folder upload is rebased and retried.
+        } catch {
+          /* Keep changes and retry if the authoritative version cannot be read. */
+        }
+      }
       setAutoError(automatic)
       setError(errorMessage(error))
       dirtyRef.current = true
@@ -221,6 +248,8 @@ export function OfficeEditor({
       setSaving(false)
       setAutoSaving(false)
       callbacks.current.onBusy(false)
+      if (manager.current === instance && dirtyRef.current)
+        requestAutoSave.current(errorDelay.current)
     }
   }
 
@@ -228,10 +257,17 @@ export function OfficeEditor({
     saveAction.current = save
   })
   useEffect(() => {
-    const timer = setInterval(() => {
-      void saveAction.current(true)
-    }, 15000)
-    return () => clearInterval(timer)
+    requestAutoSave.current = (delay = 500) => {
+      clearTimeout(autoTimer.current)
+      autoTimer.current = setTimeout(() => {
+        autoTimer.current = undefined
+        void saveAction.current(true)
+      }, delay)
+    }
+    return () => {
+      clearTimeout(autoTimer.current)
+      requestAutoSave.current = () => {}
+    }
   }, [])
 
   return (
@@ -265,7 +301,7 @@ export function OfficeEditor({
                     : dirty
                       ? autoError
                         ? "Автосохранение не удалось · правки в редакторе"
-                        : "Есть несохранённые правки · автосохранение каждые 15 с"
+                        : "Есть несохранённые правки · автосохранение после ввода"
                       : "ONLYOFFICE"}
           </small>
         </div>
@@ -304,8 +340,7 @@ export function OfficeEditor({
       {error && (
         <p role={autoError ? "status" : "alert"} className="ocean-error">
           {autoError && "Не удалось сохранить автоматически. "}
-          {error} При конфликте скачайте правки и заново откройте файл из
-          проекта.
+          {error} Следующая попытка сохранения выполнится автоматически.
         </p>
       )}
       <div className="ocean-office-viewport" aria-busy={saving}>

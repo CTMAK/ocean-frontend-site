@@ -1,4 +1,5 @@
 import { ApiError, OceanApi } from "./api"
+import { publishFile, type FileChange } from "./file-changes"
 
 export type ProjectRole = "owner" | "editor" | "reader"
 export type ResourceScope = {
@@ -141,14 +142,15 @@ export const fileRevision = (
     { signal }
   )
 
-export const writeFile = (
+export const writeFile = async (
   api: OceanApi,
   id: string,
   path: string,
   content: string,
-  revision: string | null
-) =>
-  api.mutate<{ revision: string }>(
+  revision: string | null,
+  source: FileChange["source"] = "frontend"
+) => {
+  const result = await api.mutate<{ revision: string }>(
     "PUT",
     filesPath(id) + "/content?" + queryPath(path),
     {
@@ -156,6 +158,15 @@ export const writeFile = (
       expected_revision: revision
     }
   )
+  publishFile(api, {
+    project: id,
+    path,
+    content,
+    revision: result.revision,
+    source
+  })
+  return result
+}
 
 export const createDirectory = (api: OceanApi, id: string, path: string) =>
   api.mutate("POST", projectPath(id) + "/directories", { path })

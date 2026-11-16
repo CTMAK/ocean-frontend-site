@@ -174,6 +174,7 @@ export class EditorManager {
   private dirty = false;
   private changeVersion = 0;
   private contentListeners = new Set<() => void>();
+  private changeTrackingTeardown: (() => void) | null = null;
   private readOnly = false;
   private editorLang: OnlyOfficeLang = getOnlyOfficeLang();
   private uiTheme: OfficeTheme = "theme-white";
@@ -564,6 +565,36 @@ export class EditorManager {
 
     doc.addEventListener("keydown", blockSaveShortcut, true);
     win.__ONLYOFFICE_SAVE_BLOCKED__ = true;
+  }
+
+  /** Keep every editing keystroke visible while the SDK's modified flag stays true. */
+  private installContentChangeTracking() {
+    if (this.readOnly || this.changeTrackingTeardown) return;
+    const doc = this.getEditorFrameWindow()?.document;
+    if (!doc) return;
+    const mark = () => {
+      this.dirty = true;
+      this.changeVersion++;
+      for (const listener of this.contentListeners) listener();
+    };
+    const inDocument = (target: EventTarget | null) => {
+      const element = target as HTMLElement | null;
+      return !!element && (element.id === "area_id" || element.id === "ce-cell-content" ||
+        element.tagName === "CANVAS" || !!element.closest?.("#id_viewer, #ws-canvas-outer"));
+    };
+    const keydown = (event: KeyboardEvent) => {
+      if (!inDocument(event.target)) return;
+      const plain = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+      const shortcut = (event.ctrlKey || event.metaKey) && ["v", "x", "z", "y"].includes(event.key.toLowerCase());
+      if (plain || shortcut || ["Backspace", "Delete", "Enter"].includes(event.key)) mark();
+    };
+    const input = (event: Event) => { if (inDocument(event.target)) mark(); };
+    doc.addEventListener("keydown", keydown, true);
+    for (const event of ["input", "paste", "cut", "drop", "compositionend"]) doc.addEventListener(event, input, true);
+    this.changeTrackingTeardown = () => {
+      doc.removeEventListener("keydown", keydown, true);
+      for (const event of ["input", "paste", "cut", "drop", "compositionend"]) doc.removeEventListener(event, input, true);
+    };
   }
 
   /** 文档若自带 w:trackRevisions，OnlyOffice 默认会跟进入修订模式；接入层强制关闭录制。 */
@@ -1455,6 +1486,7 @@ export class EditorManager {
         },
         onDocumentReady: () => {
           this.installSaveShortcutBlocker();
+          this.installContentChangeTracking();
           this.installCommentResolveCleanup();
           this.installSlideStructureEditBlocker();
           this.applyDefaultReviewSettings();
@@ -2609,6 +2641,8 @@ export class EditorManager {
   }
 
   destroy() {
+    this.changeTrackingTeardown?.();
+    this.changeTrackingTeardown = null;
     this.rejectPendingRename(new Error("OnlyOffice editor was destroyed"));
     if (this.userSaveTimer !== null) {
       window.clearTimeout(this.userSaveTimer);
