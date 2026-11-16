@@ -1232,9 +1232,10 @@ export function ProjectFiles({
       {chatAllowed && (
         <AgentPanel
           api={api}
+          userId={userId}
           project={id}
           directory={directory}
-          readOnly={readOnly}
+          readOnly={directoryReadOnly}
           chatAllowed={chatAllowed}
           sidebar={agentHost}
           visible={showChat}

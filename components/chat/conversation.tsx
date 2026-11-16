@@ -25,6 +25,7 @@ const allowedMedia = [
 
 export function Conversation({
   api,
+  userId,
   session,
   readOnly,
   onFiles,
@@ -32,6 +33,7 @@ export function Conversation({
   headerActions
 }: {
   api: OceanApi
+  userId: string
   session: Session
   readOnly: boolean
   onFiles: () => void
@@ -280,7 +282,15 @@ export function Conversation({
             >
               {["user", "assistant"].includes(item.kind) && (
                 <strong>
-                  {item.kind === "user" ? "Вы" : agents[session.agent_type]}
+                  {item.kind === "user"
+                    ? item.data.actor_id
+                      ? item.data.actor_id === userId
+                        ? "Вы"
+                        : item.data.actor_name || "Участник"
+                      : session.created_by === userId
+                        ? "Вы"
+                        : "Создатель сессии"
+                    : agents[session.agent_type]}
                   {item.model && <small> · {item.model}</small>}
                 </strong>
               )}

@@ -37,6 +37,8 @@ export type ChatEvent = {
     requires_code?: boolean
     instructions?: string
     error?: string
+    actor_id?: string
+    actor_name?: string | null
   }
 }
 export type ChatState = {

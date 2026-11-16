@@ -20,6 +20,8 @@ export type Session = {
   epoch: number
   created_at: string
   observation_fresh?: boolean
+  created_by?: string
+  can_manage_account?: boolean
 }
 export type AgentConfig = {
   agent_type: Agent

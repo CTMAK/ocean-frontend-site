@@ -22,6 +22,18 @@ export type Project = {
 export type Entry = { name: string; path: string; kind: "file" | "directory" }
 export type FileContent = { content: string; revision: string }
 
+export function canUseAgents(project?: Project) {
+  if (!project) return false
+  if (!project.role || project.role === "owner") return true
+  return (
+    project.role === "editor" &&
+    (!project.access ||
+      project.access.some(
+        grant => grant.role === "editor" && grant.kind !== "file"
+      ))
+  )
+}
+
 export function canEdit(project: Project, path: string, directory = false) {
   if (!project.role || project.role === "owner") return true
   if (!project.access) return project.role === "editor"

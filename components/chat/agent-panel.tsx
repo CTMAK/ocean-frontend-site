@@ -45,6 +45,7 @@ function AgentChoices({
 
 export function AgentPanel({
   api,
+  userId,
   project,
   directory,
   readOnly,
@@ -58,6 +59,7 @@ export function AgentPanel({
   onSessionsChanged
 }: {
   api: OceanApi
+  userId: string
   project: string
   directory: string
   readOnly: boolean
@@ -102,6 +104,11 @@ export function AgentPanel({
 
   const refresh = useCallback(async () => {
     const version = ++request.current
+    if (!chatAllowed || readOnly) {
+      setSessions([])
+      setError("")
+      return
+    }
     try {
       const items = await listSessions(api, project, directory)
       if (version === request.current && mounted.current) {
@@ -113,7 +120,7 @@ export function AgentPanel({
       if (version === request.current && mounted.current)
         setError(errorMessage(error))
     }
-  }, [api, project, directory])
+  }, [api, project, directory, chatAllowed, readOnly])
 
   useEffect(() => {
     scope.current = directory
@@ -184,7 +191,8 @@ export function AgentPanel({
       agent: Agent,
       showChat = true,
       propagateError = false,
-      selectedMode = mode
+      selectedMode = mode,
+      ownAccount = false
     ) => {
       if (busy) return
       const selectedScope = directory
@@ -196,6 +204,7 @@ export function AgentPanel({
           item =>
             item.status === "Running" &&
             item.agent_type === agent &&
+            (!ownAccount || item.can_manage_account === true) &&
             modeOf(item) === selectedMode
         )
         const next =
@@ -220,7 +229,7 @@ export function AgentPanel({
   )
 
   const active =
-    session?.scope === directory && modeOf(session) === mode
+    !readOnly && session?.scope === directory && modeOf(session) === mode
       ? session
       : undefined
   return (
@@ -271,9 +280,14 @@ export function AgentPanel({
               </div>
             )}
             <h3>Сессии этой директории</h3>
+            {chatAllowed && readOnly && (
+              <p className="ocean-session-note">
+                Выберите папку с правами редактора для работы с агентами.
+              </p>
+            )}
             {!chatAllowed && (
               <p className="ocean-session-note">
-                Агенты доступны владельцу проекта.
+                Для работы с агентами нужны права редактора проекта или папки.
               </p>
             )}
             <div className="ocean-session-list">
@@ -380,6 +394,7 @@ export function AgentPanel({
             <Conversation
               key={active.id + ":" + active.epoch}
               api={api}
+              userId={userId}
               session={active}
               readOnly={readOnly}
               onFiles={onFiles}
@@ -421,6 +436,7 @@ export function AgentPanel({
           accountSession={availableSessions.find(
             item =>
               item.agent_type === settings &&
+              item.can_manage_account === true &&
               item.harness_version === "chat-v1" &&
               item.status === "Running"
           )}
@@ -429,10 +445,11 @@ export function AgentPanel({
             const running = items.find(
               item =>
                 item.agent_type === agent &&
+                item.can_manage_account === true &&
                 item.harness_version === "chat-v1" &&
                 item.status === "Running"
             )
-            return running || start(agent, false, true, "chat")
+            return running || start(agent, false, true, "chat", true)
           }}
           close={() => setSettings(undefined)}
         />

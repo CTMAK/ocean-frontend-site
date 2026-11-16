@@ -23,7 +23,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { ApiError, errorMessage, type OceanApi } from "@/lib/ocean/api"
 import { type OceanUser } from "@/lib/ocean/auth"
-import { createProject, listProjects, type Project } from "@/lib/ocean/projects"
+import {
+  createProject,
+  listProjects,
+  canUseAgents,
+  type Project
+} from "@/lib/ocean/projects"
 import { ActionDialog, type Action } from "./action-dialog"
 import { ProjectFiles } from "./project-files"
 import { ShareProject } from "./share-project"
@@ -119,7 +124,7 @@ export function Projects({
     })
   }
 
-  const chatAllowed = !project?.role || project.role === "owner"
+  const chatAllowed = canUseAgents(project)
   const navigation = (
     <div className="ocean-navigation">
       <div className="ocean-navigation-account">
