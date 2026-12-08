@@ -237,8 +237,28 @@ export function ShareProject({
                     disabled={busy}
                     onChange={value => {
                       const next = value as MemberRole
-                      void change("role:" + member.id + ":" + next, key =>
-                        updateMember(api, project.id, member.id, next, key)
+                      void change(
+                        "role:" + member.id + ":" + next,
+                        async key => {
+                          await updateMember(
+                            api,
+                            project.id,
+                            member.id,
+                            next,
+                            key
+                          )
+                          setData(
+                            current =>
+                              current && [
+                                current[0].map(item =>
+                                  item.id === member.id
+                                    ? { ...item, role: next }
+                                    : item
+                                ),
+                                current[1]
+                              ]
+                          )
+                        }
                       )
                     }}
                     options={roleOptions}

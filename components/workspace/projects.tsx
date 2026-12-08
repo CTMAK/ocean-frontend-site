@@ -25,6 +25,7 @@ import { ApiError, errorMessage, type OceanApi } from "@/lib/ocean/api"
 import { type OceanUser } from "@/lib/ocean/auth"
 import {
   createProject,
+  getProject,
   listProjects,
   canUseAgents,
   type Project
@@ -54,6 +55,8 @@ export function Projects({
   const [sharing, setSharing] = useState(false)
   const [invitation, setInvitation] = useState<{ token: string; key: string }>()
   const project = projects?.find(item => item.id === selected) ?? projects?.[0]
+  const sharedProjectId =
+    project?.role && project.role !== "owner" ? project.id : undefined
 
   const reload = useCallback(
     async (signal?: AbortSignal) => {
@@ -75,6 +78,67 @@ export function Projects({
     })
     return () => controller.abort()
   }, [reload])
+
+  useEffect(() => {
+    if (!sharedProjectId) return
+
+    const controller = new AbortController()
+    let checking = false
+    const refreshAccess = async () => {
+      if (document.hidden || checking || controller.signal.aborted) return
+      checking = true
+      try {
+        const updated = await getProject(
+          api,
+          sharedProjectId,
+          controller.signal
+        )
+        if (
+          controller.signal.aborted ||
+          updated.id !== sharedProjectId ||
+          !updated.role
+        )
+          return
+        setProjects(current => {
+          if (!current) return current
+          const existing = current.find(item => item.id === updated.id)
+          if (
+            !existing ||
+            (existing.role === updated.role &&
+              JSON.stringify(existing.access) ===
+                JSON.stringify(updated.access))
+          )
+            return current
+          return current.map(item =>
+            item.id === updated.id
+              ? { ...item, role: updated.role, access: updated.access }
+              : item
+          )
+        })
+      } catch (error) {
+        if (
+          !controller.signal.aborted &&
+          error instanceof ApiError &&
+          error.status === 404
+        ) {
+          setProjects(
+            current =>
+              current?.filter(item => item.id !== sharedProjectId) ?? null
+          )
+        }
+      } finally {
+        checking = false
+      }
+    }
+    void refreshAccess()
+    const timer = window.setInterval(() => void refreshAccess(), 1000)
+    document.addEventListener("visibilitychange", refreshAccess)
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+      document.removeEventListener("visibilitychange", refreshAccess)
+    }
+  }, [api, sharedProjectId])
 
   useEffect(() => {
     function readInvite() {

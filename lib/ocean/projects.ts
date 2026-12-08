@@ -68,6 +68,9 @@ const queryPath = (path: string) => new URLSearchParams({ path }).toString()
 export const listProjects = (api: OceanApi, signal?: AbortSignal) =>
   api.all<Project>("/projects", {}, signal)
 
+export const getProject = (api: OceanApi, id: string, signal: AbortSignal) =>
+  api.request<Project>(projectPath(id), { signal })
+
 export const createProject = (api: OceanApi, name: string) =>
   api.mutate<{ project_id: string }>("POST", "/projects", {
     name,
